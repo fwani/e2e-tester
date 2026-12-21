@@ -82,6 +82,8 @@ const ALLOWED_REASONS: Set<string> = new Set<string>([
   SAVE_NEEDS_NAME,
   RUN_NEEDS_SAVE,
   "먼저 Step 을 고르세요",
+  // 029 FR-011 — 실패가 있을 때 「AI 로 다시 찾기」의 잠김 사유를 화면이 남긴다
+  DISABLED_REASON.C20,
   AT_TOP,
   AT_BOTTOM,
   SENSITIVE_NO_VALUE,

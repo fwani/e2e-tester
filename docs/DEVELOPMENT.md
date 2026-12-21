@@ -674,6 +674,19 @@ curl -X POST http://127.0.0.1:4320/api/sessions \
 목록이 상한(200)에 걸려 잘리면 `truncated: true` 가 실리고, 그때는 `find_by_text` 로
 화면의 글자를 직접 찾는다.
 
+### Step 의도와 다시 찾기 도구 (029)
+
+- 요소를 다루는 도구(`click`·`fill`·`select`·`hover`·`drag`·`upload`·`press`)는 **`intent` 가 필수**다.
+  `navigate` 는 선택, 요소가 있는 `assert_condition` 은 필수, `close_tab` 은 받지 않는다.
+  빠지거나 줄바꿈이 들어 있으면 Step 을 만들지 않고 거절문을 돌려준다(호출 예산은 쓰고 실패 횟수는
+  세지 않는다). 생성 코드에는 `// 의도:` 주석으로 남는다.
+- `refind_target(element_ref, reason)` 은 다시 찾기 세션에서만 쓴다. **정의를 바꾸지 않고 제안만
+  만든다**(읽기 전용 분류). 후보 수집은 녹화와 같은 `collect_by_selector`, 수락 적용은 사람의 다시
+  집기와 같은 `apply_repick` 이다. 확보된 후보가 0개거나 Step 이 기록된 탭이 아니면 거절한다.
+- 다시 찾기 세션(`RefindToolbox`)에서는 `observe_page`·`list_tabs`·`find_by_text`·`report_blocked`·
+  `refind_target` 만 동작한다. 나머지 도구는 표면에 남아 있되 거절문을 돌려준다 — 표면은 세션마다
+  달라지지 않는다(025 규칙). 도구 수는 20개다.
+
 ### 매 턴 모델에게 붙는 것
 
 ```

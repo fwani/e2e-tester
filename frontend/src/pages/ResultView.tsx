@@ -70,6 +70,8 @@ export interface ResultViewProps {
   onRunFrom: (testId: string, stepIndex: number) => void;
   /** 그 Step 을 편집 국면에서 연다 (FR-056). */
   onEditStep?: (testId: string, stepId: string) => void;
+  /** 029 — 실패한 Step 의 대상을 AI 로 다시 찾는 세션을 연다 (FR-010). */
+  onRefind?: (testId: string, stepId: string) => void;
   onBack: () => void;
   /** 실행 요청이 진행 중인가 (005 FR-127·FR-129). 덮어쓰기 O1 의 근거다. */
   runPending?: boolean;
@@ -81,6 +83,7 @@ export function ResultView({
   onRunAll,
   onRunFrom,
   onEditStep,
+  onRefind,
   onBack,
   runPending = false,
 }: ResultViewProps) {
@@ -235,6 +238,10 @@ function stepShot(
     blockingSession: defn?.blocking_session_id != null,
     resultViewable: true,
     hasResult: true,
+    // 029 FR-011 — 「요소를 찾지 못함」 실패에서만 연다. 검증 Step 도 포함 (FR-010).
+    refindable:
+      failedStep?.error_code === "ELEMENT_NOT_READY" ||
+      failedStep?.error_code === "ELEMENT_AMBIGUOUS",
   };
   const capabilities = capabilitiesFor("result", facts);
 
@@ -423,6 +430,9 @@ function stepShot(
   function fallbackAction(action: ActionId) {
     switch (action) {
 
+      case "ai.refind":
+        if (failedStep !== null) onRefind?.(testId, failedStep.step_id);
+        break;
       case "nav.editStep": {
         const stepId = targetIndex !== null ? steps[targetIndex]?.id : undefined;
         if (stepId !== undefined) onEditStep?.(testId, stepId);
@@ -467,6 +477,20 @@ function stepShot(
         onRun={() => runAction("run.from")}
         onRemedy={runAction}
       />
+      {/* 029 — 실패가 있을 때만 자리를 둔다. 실패가 없는 결과에서 잠긴 버튼은 뜻이 없다 */}
+      {failedStep !== null ? (
+        <ActionButton
+          action="ai.refind"
+          capability={
+            // 029 FR-011 — 실패가 있으면 잠겨도 남긴다(사유를 말한다). 표는 감추는 쪽이다.
+            capabilities["ai.refind"].kind === "disabled"
+              ? { ...capabilities["ai.refind"], visibility: "keep" }
+              : capabilities["ai.refind"]
+          }
+          onRun={() => runAction("ai.refind")}
+          onRemedy={runAction}
+        />
+      ) : null}
     </>
   );
 

@@ -91,7 +91,23 @@ def build_unverified(raw: dict[str, Any], test_id_attribute: str = "data-testid"
         text=cand(text_value),
         stable_attr=stable,
         css=cand(css_value),
+        context=_context(raw.get("context")),
     )
+
+
+CONTEXT_MAX_CHARS = 120
+
+
+def _context(value: object) -> str | None:
+    """요소 맥락을 한 줄·120자로 맞춘다 (029 FR-005).
+
+    녹화 스크립트가 이미 맞추지만, 페이지가 스크립트를 바꿔치기할 수 있으므로 여기서
+    다시 맞춘다 — 맥락 때문에 Step 하나가 통째로 거절되면 안 된다.
+    """
+    if not isinstance(value, str):
+        return None
+    one_line = " ".join(value.split())
+    return one_line[:CONTEXT_MAX_CHARS] or None
 
 
 def classify(match_count: int, same_element: bool) -> CandidateStatus:

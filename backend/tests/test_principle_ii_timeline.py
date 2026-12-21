@@ -161,6 +161,33 @@ def test_reaching_the_arrival_point_of_a_step_edit_never_calls_the_driver(
         stop_quietly(keyed_client, sid)
 
 
+def test_reaching_the_arrival_point_of_a_refind_never_calls_the_driver(
+    keyed_client: TestClient, fixture_app: str, ledger: DriverLedger
+) -> None:
+    """`mode=refind` 도 같다 (029 FR-013 · 원칙 II).
+
+    잡는 결함: 다시 찾기 분기가 러너가 멈추기 전에 에이전트를 만든다 — 재실행 구간에 언어모델이
+    닿는다.
+    """
+    from tests.us_refind.support import break_click_target
+
+    test_id = record_login(keyed_client, fixture_app)
+    step_id = break_click_target(keyed_client, test_id)
+    created = keyed_client.post(
+        "/api/sessions",
+        json={"mode": "refind", "test_id": test_id, "refind_step_id": step_id},
+    )
+    assert created.status_code == 201, created.text
+    sid = created.json()["session_id"]
+    try:
+        _wait_until_paused(keyed_client, sid)
+        assert len(ledger) == 0, (
+            f"도착점 만들기 구간에서 드라이버가 {len(ledger)}회 불렸다 — 원칙 II 위반."
+        )
+    finally:
+        stop_quietly(keyed_client, sid)
+
+
 def test_realigning_after_a_discard_never_calls_the_driver(
     keyed_client: TestClient, fixture_app: str, ledger: DriverLedger
 ) -> None:

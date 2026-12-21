@@ -58,6 +58,7 @@ def fake_session(project_client: TestClient):
         work.saved_test_id = None
         work.saved_test_name = None
         work.draft_id = draft_id
+        work.refind = None  # 저장 경로가 다시 찾기 잠금(029 FR-022)을 본다
         work.saved_at = None
         work.saved_snapshot = []
         work.base_variables = []

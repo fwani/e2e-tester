@@ -65,6 +65,11 @@ def test_ai_records_only_successful_actions(
         assert all(s["author"] == "ai" for s in view["steps"]), (
             "AI 가 만든 Step 의 작성 주체가 잘못 표시됐다 (FR-014)"
         )
+        # 029 SC-006 — 요소를 다룬 AI Step 은 모두 의도를 갖는다. 다시 찾기의 근거다.
+        element_steps = [s for s in view["steps"] if s["type"] in {"click", "fill", "select"}]
+        assert element_steps and all(s.get("intent") for s in element_steps), element_steps
+        # 029 FR-005 — 요소 맥락은 녹화 경로가 채운다(로그인 폼은 영역 이름이 있다).
+        assert any(s["target"].get("context") for s in element_steps), element_steps
     finally:
         stop_quietly(keyed_client, sid)
 

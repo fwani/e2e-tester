@@ -185,6 +185,10 @@ def _add_result(repo, test_id: str):  # noqa: ANN001, ANN202
     runs = repo.paths.run_dir(test_id)
     runs.mkdir(parents=True, exist_ok=True)
     (runs / "result.json").write_text('{"결과": true}', encoding="utf-8")
+    # 029 FR-026 — 다시 찾기 이력과 마지막 통과 화면도 같은 자리에 있다.
+    (runs / "refind-history.json").write_text('{"entries": []}', encoding="utf-8")
+    (runs / "last-pass").mkdir()
+    (runs / "last-pass" / "step-01.png").write_bytes(b"png")
     return runs
 
 
@@ -220,6 +224,8 @@ def test_the_result_follows_the_test(tmp_path: pathlib.Path) -> None:
     assert (repo.paths.run_dir("USER-001") / "result.json").read_text(
         encoding="utf-8"
     ) == '{"결과": true}'
+    assert (repo.paths.run_dir("USER-001") / "refind-history.json").exists()
+    assert (repo.paths.run_dir("USER-001") / "last-pass" / "step-01.png").exists()
 
 
 def test_the_steps_are_untouched(tmp_path: pathlib.Path) -> None:

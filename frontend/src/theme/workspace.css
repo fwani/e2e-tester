@@ -348,3 +348,10 @@ body:has(.workspace-shell) [data-toast-layer]:not(.workspace-notice-dock) { left
 .ai-remaining { flex: 0 1 auto; min-height: 0; padding: 10px 16px; border-block-start: 1px solid var(--hair); background: var(--warn-t, var(--ai-t)); display: flex; flex-direction: column; }
 .ai-remaining strong { flex: 0 0 auto; font-size: var(--type-label); font-weight: 500; }
 .ai-remaining ol { margin: 6px 0 0; padding-inline-start: 18px; display: flex; flex-direction: column; gap: 3px; font-size: 12px; line-height: 1.5; max-height: 20vh; overflow-y: auto; overscroll-behavior: contain; }
+/* 029 다시 찾기 — 제안 비교 패널. 옛 대상과 새 대상을 같은 줄 높이로 나란히 둔다. */
+.refind-compare { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; width: 100%; margin-top: 8px; }
+.refind-side { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 10px; background: var(--panel); border: 1px solid var(--hair); border-radius: 6px; }
+.refind-side h4 { margin: 0; font-size: var(--type-label); font-weight: 600; color: var(--ink-2); }
+.refind-candidates { margin: 0; padding: 0; list-style: none; font: var(--type-meta)/1.5 var(--font-mono); color: var(--ink-3); overflow-wrap: anywhere; }
+.refind-shot { display: block; max-width: 100%; max-height: 180px; object-fit: contain; border: 1px solid var(--hair); border-radius: 4px; }
+.refind-shot-missing { font-size: var(--type-meta); color: var(--ink-3); }

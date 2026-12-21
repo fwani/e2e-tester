@@ -38,6 +38,7 @@ from itb.execution.artifacts import (
     ArtifactCollector,
     ArtifactPaths,
     clear_step_screenshots,
+    keep_last_pass,
 )
 from itb.execution.session import BrowserSession
 from itb.execution.state_machine import Command, InvalidTransitionError, SessionState
@@ -669,6 +670,11 @@ class ReplayEngine:
         result.candidate_disagreement = record.disagreement
 
         await self._capture_step_screenshot(result, index, step.tab)
+        if result.screenshot is not None:
+            # 029 — 다시 찾기의 「옛 화면」. 다음 실행이 실패해도 남는다.
+            note = keep_last_pass(self.run_dir, index, step.id)
+            if note is not None:
+                result.screenshot_note = note
         await session.emit(
             "step_finished",
             step_id=step.id,

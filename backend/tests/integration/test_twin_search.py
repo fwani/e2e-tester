@@ -72,7 +72,14 @@ def fill_by_id(element_id: str, value: str) -> Action:
     def action(state: dict[str, Any]) -> tuple[str, dict[str, Any]]:
         for element in state.get("elements") or []:
             if element.get("id") == element_id:
-                return ("fill", {"element_ref": str(element["element_ref"]), "value": value})
+                return (
+                    "fill",
+                    {
+                        "intent": "테스트 조작",
+                        "element_ref": str(element["element_ref"]),
+                        "value": value,
+                    },
+                )
         pytest.fail(
             f"관찰 결과에 id={element_id} 인 요소가 없다. "
             f"관찰된 것: {[(e.get('id'), e.get('name')) for e in state.get('elements') or []]}"
@@ -88,7 +95,10 @@ def click_in_context(name: str, context: str) -> Action:
     def action(state: dict[str, Any]) -> tuple[str, dict[str, Any]]:
         for element in state.get("elements") or []:
             if (element.get("name") or "") == name and element.get("context") == context:
-                return ("click", {"element_ref": str(element["element_ref"])})
+                return (
+                    "click",
+                    {"intent": "테스트 조작", "element_ref": str(element["element_ref"])},
+                )
         pytest.fail(
             f"관찰 결과에 context={context} 인 «{name}» 이 없다. "
             f"관찰된 것: {[(e.get('name'), e.get('context')) for e in state.get('elements') or []]}"
@@ -165,9 +175,7 @@ def test_two_search_boxes_are_distinguishable_and_the_right_one_gets_the_value(
 
         # (4) 「검색」 버튼 둘도 같은 사정이며, 같은 방법으로 갈린다.
         buttons = [
-            element
-            for element in seen[0]["elements"]
-            if (element.get("name") or "") == "검색"
+            element for element in seen[0]["elements"] if (element.get("name") or "") == "검색"
         ]
         assert len(buttons) == 2, buttons
         assert {button.get("context") for button in buttons} == {"사용자 목록", "조직 목록"}

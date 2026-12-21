@@ -87,6 +87,15 @@ class StepEditTransaction:
     baseline_ids: frozenset[str] = field(default_factory=frozenset)
     """수정 **시작 시점**에 목록에 있던 Step 의 id."""
 
+    target_only: bool = False
+    """**대상 하나만** 고칠 수 있다 — 029 다시 찾기 (research R2).
+
+    026 은 「대상 ∪ 이번에 만든 것」을 고칠 수 있다. 다시 찾기는 그보다 **좁다** — AI 가
+    바꿀 수 있는 것은 지목된 Step 의 대상뿐이고 Step 을 만들지도 않는다 (FR-014). 같은
+    원본 보관·버리기를 쓰되 권한만 좁힌다. 새 트랜잭션 클래스를 만들면 026 이 증명한
+    되돌리기를 다시 증명해야 한다.
+    """
+
     settled: bool = False
 
     def created(self, steps: list[Step]) -> list[str]:
@@ -110,6 +119,8 @@ class StepEditTransaction:
         """
         if not any(s.id == step_id for s in steps):
             return False
+        if self.target_only:
+            return step_id == self.target_id
         return step_id == self.target_id or step_id not in self.baseline_ids
 
     def _guard(self) -> None:

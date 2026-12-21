@@ -25,7 +25,7 @@
  */
 import { useEffect, useState, type ReactNode } from "react";
 
-import type { RepickSlot } from "../../api/client";
+import type { RefindHistoryEntry, RepickSlot } from "../../api/client";
 import { InlineSecretInput, referenceName } from "../InlineSecretInput";
 import { LocatorPriorityTable } from "../LocatorPriorityTable";
 import { isShown, type CapabilityMap } from "../../lib/capabilities";
@@ -109,6 +109,13 @@ export interface StepDetailProps {
    */
   sensitiveNames?: string[];
   /**
+   * 029 FR-025 — 이 Step 의 다시 찾기 이력 (최신순). 비어 있으면 아무것도 그리지 않는다.
+   *
+   * 같은 Step 이 자꾸 대상이 되면 화면이 자주 바뀌는 자리다 — 사람이 testid 를 붙일지
+   * 판단하는 근거가 된다.
+   */
+  refindHistory?: RefindHistoryEntry[];
+  /**
    * 027 FR-004 — **입력이 즉시 반영되어야 하는 화면**이 쓰는 통로.
    *
    * 편집 화면은 입력할 때마다 편집 연산을 쌓는다 (006 FR-189 의 변경 건수가 사람이 센
@@ -124,6 +131,7 @@ export interface StepDetailProps {
     url?: string;
     assertion_value?: string;
     file_name?: string;
+    intent?: string;
   }) => void;
   busy?: boolean;
   onSave: (patch: {
@@ -136,6 +144,8 @@ export interface StepDetailProps {
     assertion_value?: string;
     /** 올릴 파일의 이름 — `upload` Step 만 갖는다 (2026-09-09) */
     file_name?: string;
+    /** 029 — 의도. `null` 은 지우기. 바뀌지 않았으면 보내지 않는다 */
+    intent?: string | null;
   }) => void;
   onRepick: (slot: RepickSlot) => void;
   onClose: () => void;
@@ -160,11 +170,22 @@ export interface StepDetailProps {
   onClearMismatch?: () => void;
 }
 
+/**
+ * 029 FR-004 — 의도의 바뀐 것만 보낸다. 지우면 `null`(서버가 「지움」으로 읽는다),
+ * 그대로면 `undefined`(필드를 보내지 않는다 — 다른 칸 저장이 의도를 건드리지 않게).
+ */
+export function intentPatch(before: string | null, draft: string): string | null | undefined {
+  const next = draft.trim();
+  if (next === (before ?? "")) return undefined;
+  return next === "" ? null : next;
+}
+
 export function StepDetail({
   detail,
   capabilities,
   shot,
   sensitiveNames = [],
+  refindHistory = [],
   onFieldChange,
   busy = false,
   onSave,
@@ -190,6 +211,7 @@ export function StepDetail({
   const [value, setValue] = useState(step && hasValue(step) ? step.value : "");
   const [fileName, setFileName] = useState(step && hasFileName(step) ? step.file_name : "");
   const [timeoutMs, setTimeoutMs] = useState(step?.timeout_ms ?? 5000);
+  const [intent, setIntent] = useState(step?.intent ?? "");
   const [sensitive, setSensitive] = useState(false);
   const [showDsl, setShowDsl] = useState(false);
   const [secretOpen, setSecretOpen] = useState(false);
@@ -199,6 +221,7 @@ export function StepDetail({
     setValue(step && hasValue(step) ? step.value : "");
     setFileName(step && hasFileName(step) ? step.file_name : "");
     setTimeoutMs(step?.timeout_ms ?? 5000);
+    setIntent(step?.intent ?? "");
     setSensitive(false);
     setSecretOpen(false);
   }, [step]);
@@ -224,6 +247,7 @@ export function StepDetail({
           ...(hasValueField ? { value } : {}),
           ...(hasFileField ? { file_name: fileName } : {}),
           timeout_ms: timeoutMs,
+          intent: intent === "" ? null : intent,
         } as typeof step);
 
   /** 편집면이 알린 변경을 로컬 상태에 반영하고, 원하면 화면에도 즉시 알린다 */
@@ -232,6 +256,7 @@ export function StepDetail({
     if (patch.value !== undefined) setValue(patch.value);
     if (patch.file_name !== undefined) setFileName(patch.file_name);
     if (patch.timeout_ms !== undefined) setTimeoutMs(patch.timeout_ms);
+    if (patch.intent !== undefined) setIntent(patch.intent);
     onFieldChange?.(patch);
   };
 
@@ -515,6 +540,20 @@ export function StepDetail({
 
             {extraFields}
 
+            {refindHistory.length > 0 ? (
+              <section aria-label="다시 찾기 이력" data-cell="refind-history">
+                <h4 className="text-ink-2 font-semibold">다시 찾기 {refindHistory.length}회</h4>
+                <ul className="text-ink-3">
+                  {refindHistory.slice(0, 5).map((entry) => (
+                    <li key={`${entry.at}-${entry.new_description}`}>
+                      {entry.at.slice(0, 16).replace("T", " ")} · {entry.old_description} →{" "}
+                      {entry.new_description}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+
 
           </>
         )}
@@ -658,6 +697,7 @@ export function StepDetail({
                 file_name: hasFileField && fileName.trim() !== "" ? fileName.trim() : undefined,
                 timeout_ms: timeoutMs,
                 sensitive: sensitive || undefined,
+                intent: intentPatch(step?.intent ?? null, intent),
               })
             }
           />

@@ -34,7 +34,7 @@ import { Input } from "../../ui/Input";
 import { AiAuthoringPanel, type AuthoringEntry } from "./AiAuthoringPanel";
 import type { WorkPlan } from "../../api/client";
 
-import type { ArtifactKind, RepickSlot } from "../../api/client";
+import type { ArtifactKind, RefindHistoryEntry, RepickSlot } from "../../api/client";
 import { Artboard } from "../design/Chrome";
 import type { ActionId } from "../../lib/actions";
 import type { CapabilityMap } from "../../lib/capabilities";
@@ -140,6 +140,8 @@ export interface WorkbenchProps {
   rerecordTargets?: Parameters<typeof StepList>[0]["rerecordTargets"];
   /** 026 FR-033 — 지금 고치는 중인 Step (하나). **통과만 한다** */
   stepEditTarget?: Parameters<typeof StepList>[0]["stepEditTarget"];
+  /** 029 FR-025 — 테스트의 다시 찾기 이력 전부. 지목한 Step 것만 상세로 내려간다 */
+  refindHistory?: RefindHistoryEntry[];
   /** Step 패널 바닥의 조작 블록. **일곱 국면에서 같은 자리다** (FR-235) */
   stepFooter?: ReactNode;
   /**
@@ -230,6 +232,7 @@ export function Workbench({
   deleteTargets,
   rerecordTargets,
   stepEditTarget,
+  refindHistory,
   stepFooter,
   stepDetailExtra,
   stepDetailSensitiveNames,
@@ -301,6 +304,11 @@ export function Workbench({
         */
         shot={detailShot}
         sensitiveNames={stepDetailSensitiveNames}
+        refindHistory={
+          model.detail.step !== null
+            ? (refindHistory ?? []).filter((e) => e.step_id === model.detail?.step?.id)
+            : []
+        }
         onFieldChange={stepDetailOnFieldChange}
         busy={busy}
         onSave={onSaveStep ?? (() => undefined)}

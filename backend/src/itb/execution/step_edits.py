@@ -17,7 +17,9 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 
-from itb.domain.step import Step
+from pydantic import TypeAdapter
+
+from itb.domain.step import IntentText, Step
 
 
 class StepNotFoundError(Exception):
@@ -175,6 +177,10 @@ def find_index(steps: list[Step], step_id: str) -> int:
     raise StepNotFoundError(step_id)
 
 
+_INTENT: TypeAdapter[str | None] = TypeAdapter(IntentText)
+"""의도 검증 — Step 모델과 같은 규칙 (빈 칸은 ``None``, 한 줄 200자)."""
+
+
 def update_step(
     steps: list[Step],
     current_step_index: int,
@@ -188,6 +194,8 @@ def update_step(
     assertion_value: str | None = None,
     file_name: str | None = None,
     clear_mismatch: bool = False,
+    intent: str | None = None,
+    clear_intent: bool = False,
 ) -> EditResult:
     """표시 이름·입력값·타임아웃·탭·주소·기대값·파일 이름을 고친다 (FR-035·FR-082b·006 FR-183).
 
@@ -204,6 +212,9 @@ def update_step(
     **020 이 `clear_mismatch` 를 더했다** (FR-027·FR-029). 같은 근거다 — 걷어내기는
     사람이 결함 해소를 확인한 뒤 하는 **의식적 편집**이고, 다른 Step 편집과 다르게 다룰
     이유가 없다. 편집 핵심이 한 곳이므로 두 번째 경로를 만들지 않는다.
+
+    **029 가 `intent`·`clear_intent` 를 더했다** (FR-004). 같은 근거다. 사람이 고친 의도와
+    AI 가 쓴 의도는 형식에서 구별되지 않는다 (원칙 I) — 그래서 같은 함수를 지난다.
 
     **`target` 을 받지 않는 것은 의도다.** 요소 후보는 살아 있는 페이지에서만 수집·검증되며
     (헌법 원칙 IV), 손으로 넣은 후보는 검증 상태를 얻을 수 없다. 다시 집기는
@@ -236,6 +247,9 @@ def update_step(
         if assertion is None:
             raise FieldNotSupportedError(str(current.type), "assertion_value")
         update["assertion"] = assertion.model_copy(update={"value": assertion_value})
+    if intent is not None or clear_intent:
+        # 모델 검증을 거친다 — `model_copy` 는 검증하지 않으므로 줄바꿈이 그대로 들어간다.
+        update["intent"] = _INTENT.validate_python(None if clear_intent else intent)
     if clear_mismatch:
         # 020 FR-027·FR-029 — 표시와 **기록을 함께** 없앤다. 기록만 남기면 정의 파일에
         # 아무도 읽지 않는 죽은 데이터가 생기고, 「표시는 없는데 기록은 있는」 상태를

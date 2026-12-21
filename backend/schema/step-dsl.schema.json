@@ -86,6 +86,21 @@
           "title": "Id",
           "type": "string"
         },
+        "intent": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "minLength": 1,
+              "pattern": "^[^\\r\\n]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Intent"
+        },
         "label": {
           "maxLength": 200,
           "minLength": 1,
@@ -247,6 +262,21 @@
           "title": "Id",
           "type": "string"
         },
+        "intent": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "minLength": 1,
+              "pattern": "^[^\\r\\n]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Intent"
+        },
         "label": {
           "maxLength": 200,
           "minLength": 1,
@@ -315,6 +345,21 @@
           "title": "Id",
           "type": "string"
         },
+        "intent": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "minLength": 1,
+              "pattern": "^[^\\r\\n]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Intent"
+        },
         "label": {
           "maxLength": 200,
           "minLength": 1,
@@ -381,6 +426,21 @@
           "pattern": "^step-\\d{2,}$",
           "title": "Id",
           "type": "string"
+        },
+        "intent": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "minLength": 1,
+              "pattern": "^[^\\r\\n]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Intent"
         },
         "label": {
           "maxLength": 200,
@@ -449,6 +509,21 @@
           "pattern": "^step-\\d{2,}$",
           "title": "Id",
           "type": "string"
+        },
+        "intent": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "minLength": 1,
+              "pattern": "^[^\\r\\n]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Intent"
         },
         "label": {
           "maxLength": 200,
@@ -523,6 +598,21 @@
           "pattern": "^step-\\d{2,}$",
           "title": "Id",
           "type": "string"
+        },
+        "intent": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "minLength": 1,
+              "pattern": "^[^\\r\\n]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Intent"
         },
         "label": {
           "maxLength": 200,
@@ -630,6 +720,21 @@
           "title": "Id",
           "type": "string"
         },
+        "intent": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "minLength": 1,
+              "pattern": "^[^\\r\\n]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Intent"
+        },
         "label": {
           "maxLength": 200,
           "minLength": 1,
@@ -712,6 +817,21 @@
           "title": "Id",
           "type": "string"
         },
+        "intent": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "minLength": 1,
+              "pattern": "^[^\\r\\n]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Intent"
+        },
         "key": {
           "$ref": "#/$defs/PressKey"
         },
@@ -782,6 +902,21 @@
           "pattern": "^step-\\d{2,}$",
           "title": "Id",
           "type": "string"
+        },
+        "intent": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "minLength": 1,
+              "pattern": "^[^\\r\\n]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Intent"
         },
         "label": {
           "maxLength": 200,
@@ -874,6 +1009,21 @@
           ],
           "default": null,
           "title": "Accessible Name"
+        },
+        "context": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "minLength": 1,
+              "pattern": "^[^\\r\\n]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Context"
         },
         "css": {
           "anyOf": [
@@ -1013,6 +1163,21 @@
           "pattern": "^step-\\d{2,}$",
           "title": "Id",
           "type": "string"
+        },
+        "intent": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "minLength": 1,
+              "pattern": "^[^\\r\\n]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Intent"
         },
         "label": {
           "maxLength": 200,

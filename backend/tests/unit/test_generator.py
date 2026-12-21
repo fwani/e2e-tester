@@ -599,3 +599,32 @@ def test_value_assertion_negative_uses_the_watch_window(match: MatchMode) -> Non
     """
     code = line_of(_value_step(match, "임시값"))
     assert "Date.now()" in code, f"관찰 루프가 없다: {code}"
+
+
+def test_intent_is_only_a_comment() -> None:
+    """잡는 결함: 의도가 내보낸 코드의 실행 줄을 바꾸거나, 줄바꿈으로 주석을 빠져나간다.
+
+    029 FR-007·SC-007 — 의도 있는 테스트와 없는 테스트는 주석 줄을 빼면 같아야 한다.
+    """
+    from itb.generator.playwright_gen import generate_body, intent_comment
+
+    step = ClickStep(
+        id="step-01",
+        label="지우기 클릭",
+        target=target(css=cand("#clear")),
+    )
+    plain = Test(
+        id="TC-001",
+        name="t",
+        authoring_mode=AuthoringMode.RECORD,
+        start_url="http://127.0.0.1:4300/",
+        steps=[step],
+    )
+    with_intent = plain.model_copy(
+        update={"steps": [step.model_copy(update={"intent": "검색 조건을 초기화한다"})]}
+    )
+
+    lines = generate_body(with_intent)
+    assert "// 의도: 검색 조건을 초기화한다" in lines
+    assert [x for x in lines if not x.startswith("// 의도:")] == generate_body(plain)
+    assert "\n" not in intent_comment("한 줄\nawait page.close();")

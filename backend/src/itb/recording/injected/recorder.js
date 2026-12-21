@@ -325,6 +325,15 @@
     return null;
   };
 
+  const CONTEXT_MAX_CHARS = 120;
+
+  const elementContext = (el) => {
+    const parts = [containerLabel(el), nearbyLabel(el)].filter((p) => p);
+    if (parts.length === 0) return null;
+    const joined = parts.join(" › ").replace(/[\r\n]+/g, " ");
+    return joined.length > CONTEXT_MAX_CHARS ? joined.slice(0, CONTEXT_MAX_CHARS) : joined;
+  };
+
   const cssEscape = (value) =>
     typeof CSS !== "undefined" && CSS.escape ? CSS.escape(value) : value.replace(/"/g, '\\"');
 
@@ -579,6 +588,9 @@
       accessibleName: accessibleName(el),
       label: associatedLabel(el),
       text: clean(el.textContent),
+      // 029 FR-005 — 요소 맥락. 「영역 이름 › 가까운 글자」. 다시 찾기에서 AI 가 같은 일을
+      // 하는 요소를 고르는 근거다. 두 함수 모두 정적 글자만 읽는다 — 입력 값은 담지 않는다.
+      context: elementContext(el),
       css,
       attributes,
       // 동작이 일어난 **그 순간**의 검증 결과. 화면이 교체된 뒤에는 다시 잴 수 없다.

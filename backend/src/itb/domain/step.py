@@ -13,7 +13,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from itb.domain.assertion import Assertion, AuthoringMismatch
-from itb.domain.locator import TargetLocator
+from itb.domain.locator import TargetLocator, note_field
 
 STEP_ID_PATTERN = r"^step-\d{2,}$"
 DEFAULT_TIMEOUT_MS = 10_000
@@ -99,7 +99,6 @@ class StepType(StrEnum):
     구현이 비어 있었고 문구만 남아 있었다.
     """
 
-
     PRESS = "press"
     """키를 누르는 동작 (023 — 사용자 보고 「엔터·스페이스를 인식하지 못해 스텝 생성이 실패」).
 
@@ -111,6 +110,10 @@ class StepType(StrEnum):
     대응하므로 그쪽에도 없었다. 원칙 I 의 관점에서 대칭적으로 비어 있었고, 이 종류가 그
     간극을 메운다.
     """
+
+
+IntentText = note_field(200)
+"""Step 의도의 타입 (029 FR-001). 200자 한 줄."""
 
 
 class _StepBase(BaseModel):
@@ -129,6 +132,17 @@ class _StepBase(BaseModel):
 
     author: Author = Author.HUMAN
     """작성 주체. **실행 방식을 바꾸지 않는다** (FR-014)."""
+
+    intent: IntentText = None  # type: ignore[valid-type]
+    """이 Step 이 하려는 일 — 사람이 읽는 한 문장 (029 FR-001~FR-004).
+
+    ``author`` 와 같은 **부가 정보**다. 실행기는 읽지 않는다 — 의도가 있든 없든 재실행
+    결과가 같다 (원칙 II, SC-007). ``tests/unit/test_intent_isolation.py`` 가 고정한다.
+    Playwright 내보내기는 주석으로만 싣는다 (원칙 V).
+
+    AI 작성에서는 요소를 다루는 도구가 반드시 받고, 사람 녹화에서는 비어 있을 수 있다.
+    누가 썼는지는 남기지 않는다 (원칙 I). 값이 없으면 저장하지 않는다 (FR-006).
+    """
 
     tab: int = Field(default=0, ge=0)
     """탭 참조. 열린 순서이며 최초 탭이 0이다 (FR-030a). 번호는 재사용하지 않는다."""

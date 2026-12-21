@@ -68,7 +68,10 @@ def test_the_four_classes_cover_the_surface_exactly() -> None:
     #   요소를 찾을 길 (FR-041).
     # `mark_item` (흐름 제어) — 할 일 항목의 완료를 표시할 수단 (FR-024). 화면을
     #   건드리지 않으므로 예산도 쓰지 않는다.
-    assert len(TOOL_NAMES) == 19, f"025 이후 표면은 19종이다 (지금 {len(TOOL_NAMES)})"
+    #
+    # 029 가 `refind_target` 을 더해 20종이다. **Step 을 만들지 않고 제안만 한다** —
+    # 고치는 도구로 분류된다.
+    assert len(TOOL_NAMES) == 20, f"029 이후 표면은 20종이다 (지금 {len(TOOL_NAMES)})"
 
 
 # ─── 검사 2 — Step 종류와 1:1 (기존, 016 이 건드리지 않는다) ────────────────

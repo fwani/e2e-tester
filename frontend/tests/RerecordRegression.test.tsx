@@ -26,7 +26,14 @@ const ADDED = ["ai.rerecord", "ai.chat", "ai.rerecordCommit", "ai.rerecordDiscar
  * 뒤에 온 기능이 더한 것을 빼지 않으면, 이 검사는 016 이 아니라 **그 뒤 전부**를
  * 재게 되고 기능이 늘 때마다 숫자를 고쳐야 한다.
  */
-const ADDED_LATER = ["ai.stepEdit", "ai.stepEditCommit", "ai.stepEditDiscard"] as const;
+const ADDED_LATER = [
+  "ai.stepEdit",
+  "ai.stepEditCommit",
+  "ai.stepEditDiscard",
+  "ai.refind",
+  "ai.refindAccept",
+  "ai.refindReject",
+] as const;
 
 describe("SC-009 — 기존 흐름이 달라지지 않았다", () => {
   it("**기존 조작 42개가 그대로 있다** (개칭 둘 제외)", () => {

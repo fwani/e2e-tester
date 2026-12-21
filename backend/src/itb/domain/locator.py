@@ -7,8 +7,9 @@
 from __future__ import annotations
 
 from enum import StrEnum
+from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints
 
 
 class CandidateStatus(StrEnum):
@@ -58,6 +59,34 @@ class StableAttr(BaseModel):
         return self.status is CandidateStatus.VERIFIED
 
 
+def blank_to_none(value: object) -> object:
+    """앞뒤 공백을 걷고, 남는 것이 없으면 ``None`` — 빈 칸은 「기록 없음」이다."""
+    if isinstance(value, str):
+        value = value.strip()
+        return value or None
+    return value
+
+
+ONE_LINE = r"^[^\r\n]*$"
+"""줄바꿈 금지. 생성기 주석(`// …`)을 탈출하지 못하게 하는 첫 겹이다 (029 dsl-contract §3)."""
+
+
+def note_field(max_length: int) -> object:
+    """한 줄 부가 정보의 타입 — 빈 칸은 ``None``, 없으면 저장하지 않는다 (029 FR-006).
+
+    제약을 ``str`` 쪽에 건다. ``str | None`` 전체에 걸면 ``None`` 에 길이 제약이 적용된다.
+    """
+    text = Annotated[str, StringConstraints(min_length=1, max_length=max_length, pattern=ONE_LINE)]
+    return Annotated[
+        text | None,
+        BeforeValidator(blank_to_none),
+        Field(exclude_if=lambda v: v is None),
+    ]
+
+
+ContextText = note_field(120)
+
+
 class TargetLocator(BaseModel):
     """한 요소에 대한 식별 후보 묶음.
 
@@ -80,6 +109,17 @@ class TargetLocator(BaseModel):
     text: Candidate | None = None
     stable_attr: StableAttr | None = None
     css: Candidate | None = None
+
+    context: ContextText = None  # type: ignore[valid-type]
+    """요소 맥락 — 「영역 이름 › 가까운 글자」 (029 FR-005).
+
+    **후보가 아니다.** 우선순위 해석·후보 수에 들어가지 않고 실행기는 읽지 않는다. 다시
+    찾기에서 AI 가 「같은 일을 하는 요소」를 고르는 근거다. 녹화 때 제품이 화면의 정적
+    문구에서 만든다 — 입력 칸의 값은 담지 않는다.
+
+    값이 없으면 저장하지 않는다(``exclude_if``) — 이 기능 이전 정의를 다시 저장해도 파일이
+    바뀌지 않아야 한다 (029 FR-006).
+    """
 
     def model_post_init(self, _ctx: object) -> None:
         if not self.any_candidate_present():

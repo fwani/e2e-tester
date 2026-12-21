@@ -176,3 +176,22 @@ def test_nothing_to_share_when_the_run_passed(tmp_path: pathlib.Path) -> None:
     engine = _engine(tmp_path / ".runs" / "TC-001", tmp_path)
     engine._share_failure_screenshot(ArtifactPaths())
     assert all(r.screenshot is None for r in engine.results)
+
+
+def test_last_pass_shot_survives_the_next_run_start(tmp_path: pathlib.Path) -> None:
+    """잡는 결함: 다음 실행이 시작되며 Step 화면을 지우면 다시 찾기 비교의 「옛 화면」도 사라진다.
+
+    029 research R5 — 통과 화면은 Step id 로 따로 보관되고 실행 시작 정리의 대상이 아니다.
+    """
+    from itb.execution.artifacts import LAST_PASS_DIR, clear_step_screenshots, keep_last_pass
+
+    shots = tmp_path / STEP_SHOTS_DIR
+    shots.mkdir()
+    (shots / "2.png").write_bytes(b"png")
+
+    assert keep_last_pass(tmp_path, 2, "step-03") is None
+    assert keep_last_pass(tmp_path, 5, "step-09") is None  # 원본 없음 — 아무것도 하지 않는다
+    assert clear_step_screenshots(tmp_path) is None
+
+    assert (tmp_path / LAST_PASS_DIR / "step-03.png").read_bytes() == b"png"
+    assert not (tmp_path / LAST_PASS_DIR / "step-09.png").exists()

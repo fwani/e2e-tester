@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import pathlib
+import re
 from datetime import UTC, datetime
 from typing import Annotated, Literal, Self
 
@@ -27,7 +28,7 @@ from itb.domain.manual_step import (
     build_step,
 )
 from itb.domain.run_result import Outcome, RunResult, RunScope
-from itb.domain.step import Step
+from itb.domain.step import STEP_ID_PATTERN, Step
 from itb.domain.test_case import (
     GROUP_PREFIX_MAX_LENGTH,
     GROUP_PREFIX_PATTERN,
@@ -37,6 +38,7 @@ from itb.domain.test_case import (
     Test,
     Variable,
     derive_variables,
+    is_valid_test_id,
     number_of,
     prefix_of,
     undefined_variable_references,
@@ -787,6 +789,57 @@ async def get_step_screenshot(test_id: str, index: int, state: State) -> FileRes
     return FileResponse(file, media_type="image/png")
 
 
+@router.get("/{test_id}/last-pass/{step_id}.png")
+async def get_last_pass_screenshot(test_id: str, step_id: str, state: State) -> FileResponse:
+    """그 Step 이 **마지막으로 통과했을 때의** 화면 (029 api-contract §5 · research R5).
+
+    다시 찾기 비교 패널의 「옛 화면」이다. 없으면 404 — 화면이 「옛 화면 없음」으로 보인다.
+    경로 조각은 **패턴으로 먼저 거른다** — 파일 경로를 만드는 값이라 순회를 막는다.
+    """
+    from itb.execution.artifacts import LAST_PASS_DIR  # noqa: PLC0415
+
+    if not is_valid_test_id(test_id) or not re.fullmatch(STEP_ID_PATTERN, step_id):
+        raise bad_request(ErrorCode.DEFINITION_INVALID, "테스트·Step 식별자 형식이 아닙니다.")
+    repo = state.require_repository()
+    file = repo.paths.run_dir(test_id) / LAST_PASS_DIR / f"{step_id}.png"
+    if not file.is_file():
+        raise not_found(
+            ErrorCode.TEST_NOT_FOUND,
+            "이 Step 이 통과했던 화면이 남아 있지 않습니다.",
+        )
+    return FileResponse(file, media_type="image/png")
+
+
+class RefindHistoryEntry(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    at: str
+    step_id: str
+    slot: str
+    origin: str
+    old_description: str
+    new_description: str
+
+
+class RefindHistoryResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    entries: list[RefindHistoryEntry]
+    """최신순 (029 api-contract §6). 파일이 없거나 손상이면 빈 목록."""
+
+
+@router.get("/{test_id}/refind-history")
+async def get_refind_history(test_id: str, state: State) -> RefindHistoryResponse:
+    """다시 찾기 이력 (029 FR-025 · api-contract §6)."""
+    from itb.storage.refind_history import read_history  # noqa: PLC0415
+
+    if not is_valid_test_id(test_id):
+        raise bad_request(ErrorCode.DEFINITION_INVALID, "테스트 식별자 형식이 아닙니다.")
+    repo = state.require_repository()
+    entries = read_history(repo.paths.run_dir(test_id))
+    return RefindHistoryResponse(entries=[RefindHistoryEntry(**e) for e in reversed(entries)])
+
+
 # ─── 정의 편집 (006) ────────────────────────────────────────────────────────
 #
 # **왜 여기 있는가**: 저장된 테스트를 고치는 길이 세션에만 있었다. Step 을 바꾸는 API 가
@@ -845,11 +898,15 @@ class UpdateStepOp(BaseModel):
     두 편집 경로를 하나의 `update_step` 으로 모은 이유가 무너진다.
     """
 
+    intent: str | None = Field(default=None, max_length=200)
+    """Step 의도 (029 FR-004). 세션 편집과 같은 칸 — **`null` 을 명시하면 지운다.**"""
+
     @model_validator(mode="after")
     def _at_least_one_field(self) -> Self:
         # 020 — `clear_mismatch` 는 불리언이라 `None` 검사에 걸리지 않는다. 그것만
         # 담긴 요청도 「고칠 것이 있는」 요청이므로 따로 본다.
-        if self.clear_mismatch:
+        # 029 — `intent: null` 도 「지운다」는 고칠 것이다.
+        if self.clear_mismatch or "intent" in self.model_fields_set:
             return self
         if all(
             getattr(self, f) is None
@@ -1165,6 +1222,10 @@ def _apply_edits(test: Test, edits: list[EditOp]) -> tuple[Test, list[str]]:
                     assertion_value=op.assertion_value,
                     file_name=op.file_name,
                     clear_mismatch=op.clear_mismatch,
+                    intent=op.intent,
+                    clear_intent=(
+                        "intent" in op.model_fields_set and not (op.intent or "").strip()
+                    ),
                 ).steps
             elif isinstance(op, DeleteStepOp):
                 steps = delete_step(steps, 0, op.step_id).steps
@@ -1184,6 +1245,11 @@ def _apply_edits(test: Test, edits: list[EditOp]) -> tuple[Test, list[str]]:
             ) from exc
         except (ValueNotSupportedError, FieldNotSupportedError) as exc:
             raise bad_request(ErrorCode.DEFINITION_INVALID, str(exc)) from exc
+        except ValidationError as exc:
+            # 029 — 의도 형식(줄바꿈·길이). 편집 핵심이 Step 모델과 같은 규칙으로 거절한다.
+            raise bad_request(
+                ErrorCode.DEFINITION_INVALID, "의도는 줄바꿈 없는 한 문장이어야 합니다."
+            ) from exc
         except ReorderMismatchError as exc:
             raise bad_request(
                 ErrorCode.DEFINITION_INVALID,
