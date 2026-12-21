@@ -1,5 +1,5 @@
 /**
- * Tailwind 산출물 조회 — 가드 G-B·G-C·초점 링이 공유한다. 015.
+ * Tailwind 산출물 조회 — 가드 G-B·G-E·G-F·초점 링이 공유한다. 015.
  *
  * 「이 이름이 Tailwind 유틸리티인가」를 **형태로 판정하지 않는다.** 어간 목록으로 갈랐다가
  * 정본 클래스 `.grid-head` 를 `grid-*` 유틸리티로 잘못 봤다. 이름 규칙은 우리가 정하는
@@ -7,52 +7,85 @@
  * 수밖에 없다.**
  */
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
+
+import { compile } from "@tailwindcss/node";
+import { Scanner } from "@tailwindcss/oxide";
 
 const ROOT = join(__dirname, "..", "..");
 
-let cache: Set<string> | null = null;
-let utilCache: Set<string> | null = null;
+/**
+ * Tailwind 를 **프로세스 안에서** 한 번 돌려 산출 CSS 를 얻는다.
+ *
+ * 2026-12-21 — 전에는 `npx @tailwindcss/cli` 를 임시 디렉터리에서 불렀다. 그 패키지는 의존성에
+ * 없어서 npx 가 **캐시의 다른 판(4.3.5)** 을 찾아 썼고(앱은 4.3.3), 부를 때마다 1~2초가 들었다.
+ * 지금은 CLI 가 안에서 하는 일(`compile` → `Scanner.scan` → `build`)을 같은 순서로 직접 한다.
+ * 같은 4.3.3 CLI 와 산출 CSS 가 **바이트 단위로 같다**는 것을 확인했다 (두 입력 모두).
+ *
+ * `base` 는 `tests/` 다 — 입력의 `../src/…` 가 CLI 시절 임시 디렉터리(`frontend/.tw-probe-*`)와
+ * 같은 깊이에서 풀려야 한다. 후보 스캔 범위도 CLI 와 같다 (`root` 가 없으면 `frontend/**`).
+ */
+async function runTailwindRaw(inputCss: string): Promise<string> {
+  const base = join(ROOT, "tests");
+  const compiler = await compile(inputCss, { base, from: join(base, "in.css"), onDependency: () => undefined });
+  const root =
+    compiler.root === "none"
+      ? []
+      : compiler.root === null
+        ? [{ base: ROOT, pattern: "**/*", negated: false }]
+        : [{ ...compiler.root, negated: false }];
+  const scanner = new Scanner({ sources: [...root, ...compiler.sources] });
+  return compiler.build(scanner.scan());
+}
+
+/** 산출 CSS 에서 클래스 이름을 모은다. */
+function classNamesIn(css: string): Set<string> {
+  const out = new Set<string>();
+  // 이스케이프된 형태(`.basis-\[460px\]`)를 원래 이름으로 되돌린다.
+  //
+  // **이름 뒤에 속성 선택자 `[` 가 바로 붙는 형태도 받는다** (017 T029). `aria-[invalid=true]:x` 는
+  // `.aria-\[invalid\=true\]\:x[aria-invalid="true"]{…}` 로 나온다. 전에는 뒤따르는 문자를 공백·`,`·`{`·`:`
+  // ·`>`·`~`·`+` 로만 받아 이런 클래스를 전부 「생성되지 않음」으로 봤다 — 017 이 판정 문자 집합을 넓혀
+  // (H-2) 그런 클래스가 처음 검사에 들어오며 드러났다. `)` 는 `:is(.x)` 안, 끝은 파일 끝이다.
+  for (const m of css.matchAll(/\.((?:\\.|[a-zA-Z0-9_-])+)(?=[\s,{:>~+[)]|$)/g)) {
+    out.add((m[1] as string).replace(/\\(.)/g, "$1"));
+  }
+  return out;
+}
 
 /**
- * Tailwind CLI 를 한 번 돌려 산출 CSS 의 클래스 이름을 모은다.
- *
- * 임시 파일은 **프로젝트 안에** 만든다 — 시스템 임시 디렉터리에는 `tailwindcss/…` 를
- * 해석할 `node_modules` 가 없다. 실측 ~1.2초 (Tailwind 자체는 54ms).
+ * **실제 앱과 같은 입력.** tailwindcss 의 theme·utilities 만 넣고 물었다가 우리 `@theme inline` 이
+ * 만드는 유틸리티(`bg-panel`·`px-s3`·`rounded-base`)를 「실재하지 않는다」고 판정했다.
  */
-function runTailwindRaw(inputCss: string): string {
-  const dir = mkdtempSync(join(ROOT, ".tw-probe-"));
-  try {
-    const input = join(dir, "in.css");
-    const output = join(dir, "out.css");
-    writeFileSync(input, inputCss);
-    execFileSync("npx", ["@tailwindcss/cli", "-i", input, "-o", output, "--content", "./src/**/*.tsx"], {
-      cwd: ROOT,
-      stdio: "pipe",
-    });
-    return readFileSync(output, "utf8");
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+const APP_INPUT =
+  `@import "../src/theme/tailwind.css";\n@import "../src/theme/workspace.css";\n` +
+  `@import "../src/theme/settings-simplification.css";\n@import "../src/pages/library-simplification.css";\n`;
+
+/**
+ * **정본을 뺀** 입력 — Tailwind 가 만드는 것만 (G-E 가 쓴다).
+ *
+ * 정본에서 CSS 변수 선언만 남기고(변수가 없으면 `@theme inline` 이 깨진다) 클래스 규칙을 걷어낸다.
+ * 정본 `@import` 도 걷는다 — 파일 이름이 `tokens.app.css` 로 바뀔 수 있으므로 둘 다 받는다 (T075).
+ * `:root { … }` 블록은 통째로 뽑는다. 줄 단위로 거르면 중괄호가 짝을 잃는다 (1회차에 겪었다).
+ */
+function utilityOnlyInput(): string {
+  const theme = readFileSync(join(ROOT, "src/theme/tailwind.css"), "utf8").replace(
+    /@import\s+"\.\/tokens(?:\.app)?\.css"[^;]*;/,
+    "",
+  );
+  const tokens = readFileSync(join(ROOT, "src/theme/tokens.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const vars = Array.from(tokens.matchAll(/:root\s*\{[^}]*\}/g), (m) => m[0]).join("\n");
+  return `${theme}\n${vars}\n`;
 }
 
-function runTailwind(inputCss: string): Set<string> {
-  {
-    const css = runTailwindRaw(inputCss);
-    const out = new Set<string>();
-    // 이스케이프된 형태(`.basis-\[460px\]`)를 원래 이름으로 되돌린다.
-    //
-    // **이름 뒤에 속성 선택자 `[` 가 바로 붙는 형태도 받는다** (017 T029). `aria-[invalid=true]:x` 는
-    // `.aria-\[invalid\=true\]\:x[aria-invalid="true"]{…}` 로 나온다. 전에는 뒤따르는 문자를 공백·`,`·`{`·`:`
-    // ·`>`·`~`·`+` 로만 받아 이런 클래스를 전부 「생성되지 않음」으로 봤다 — 017 이 판정 문자 집합을 넓혀
-    // (H-2) 그런 클래스가 처음 검사에 들어오며 드러났다. `)` 는 `:is(.x)` 안, 끝은 파일 끝이다.
-    for (const m of css.matchAll(/\.((?:\\.|[a-zA-Z0-9_-])+)(?=[\s,{:>~+[)]|$)/g)) {
-      out.add((m[1] as string).replace(/\\(.)/g, "$1"));
-    }
-    return out;
-  }
-}
+/*
+  가드 함수는 동기다(describe 본문에서 부른다). 그래서 두 빌드를 모듈을 불러올 때 **한 번** 끝내 둔다
+  (최상위 await). 한 빌드가 수십 ms 이므로 쓰지 않는 파일이 치르는 값도 작다.
+*/
+const [APP_CSS, UTILITY_CSS] = await Promise.all([runTailwindRaw(APP_INPUT), runTailwindRaw(utilityOnlyInput())]);
+
+let cache: Set<string> | null = null;
 
 /**
  * 현재 소스가 만들어 내는 클래스 전부.
@@ -62,36 +95,8 @@ function runTailwind(inputCss: string): Set<string> {
  * 「실재하지 않는다」고 판정했다. 테마를 빼고 물으면 답이 틀린다.
  */
 export function generatedClasses(): Set<string> {
-  if (cache !== null) return cache;
-  cache = runTailwind(`@import "../src/theme/tailwind.css";\n@import "../src/theme/workspace.css";\n@import "../src/theme/settings-simplification.css";\n@import "../src/pages/library-simplification.css";\n`);
+  if (cache === null) cache = classNamesIn(APP_CSS);
   return cache;
-}
-
-/**
- * **정본을 뺀** 산출물 — Tailwind 가 만드는 것만.
- *
- * 이름 충돌(계약 C-7)을 보려면 「Tailwind 가 만든 것」과 「정본이 정의한 것」이 갈려야
- * 한다. `generatedClasses()` 는 실제 테마를 쓰므로 정본 클래스까지 포함하며, 그것으로
- * 충돌을 물으면 **정본 클래스 전부가 충돌로 나온다.**
- *
- * 정본에서 CSS 변수 선언만 남기고(변수가 없으면 `@theme inline` 이 깨진다) 클래스 규칙을
- * 걷어낸 입력으로 다시 돌린다.
- */
-export function utilityOnlyClasses(): Set<string> {
-  if (utilCache !== null) return utilCache;
-  // **정본 `@import` 를 걷어낸다.** 걷지 않으면 임시 디렉터리에서 상대 경로가 풀리지
-  // 않아 Tailwind CLI 가 멈춘다. 파일 이름이 `tokens.app.css` 로 바뀔 수 있으므로
-  // 둘 다 받는다 (T075).
-  const theme = readFileSync(join(ROOT, "src/theme/tailwind.css"), "utf8").replace(
-    /@import\s+"\.\/tokens(?:\.app)?\.css"[^;]*;/,
-    "",
-  );
-  // `:root { … }` 블록만 통째로 뽑는다. 줄 단위로 거르면 중괄호가 짝을 잃어
-  // Tailwind 가 CssSyntaxError 로 멈춘다 (1회차에 겪었다).
-  const tokens = readFileSync(join(ROOT, "src/theme/tokens.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-  const vars = Array.from(tokens.matchAll(/:root\s*\{[^}]*\}/g), (m) => m[0]).join("\n");
-  utilCache = runTailwind(`${theme}\n${vars}\n`);
-  return utilCache;
 }
 
 /** 정본(`tokens.css`)이 정의하는 의미 클래스 전부.
@@ -100,7 +105,10 @@ export function utilityOnlyClasses(): Set<string> {
  * L1 대조의 기준이므로 남는다 — 사라지는 것은 *화면 코드의 사용*이다
  * (contracts/class-migration.md 「완료」의 정의).
  */
+let canonCache: Set<string> | null = null;
+
 export function canonClasses(): Set<string> {
+  if (canonCache !== null) return canonCache;
   const css = readFileSync(join(ROOT, "src/theme/tokens.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
   const out = new Set<string>();
   for (const m of css.matchAll(/([^{}]+)\{/g)) {
@@ -108,25 +116,7 @@ export function canonClasses(): Set<string> {
     if (sel.trim().startsWith("@")) continue;
     for (const c of sel.matchAll(/\.([a-zA-Z][a-zA-Z0-9_-]*)/g)) out.add(c[1] as string);
   }
-  return out;
-}
-
-/**
- * 손으로 쓴 파생 구획(정본 구획 뒤)에서 정의된 클래스.
- *
- * 정본 구획은 `scripts/extract_canon.py` 의 출력이라 손댈 수 없다. 파생 구획은 다르다 —
- * 화면이 쓰지 않으면 남길 이유가 없으므로 **여기 것은 삭제가 「완료」다.**
- */
-export function derivedClasses(): Set<string> {
-  const raw = readFileSync(join(ROOT, "src/theme/tokens.css"), "utf8");
-  const marker = raw.indexOf("정본에서 파생된 것");
-  const css = (marker < 0 ? raw : raw.slice(marker)).replace(/\/\*[\s\S]*?\*\//g, "");
-  const out = new Set<string>();
-  for (const m of css.matchAll(/([^{}]+)\{/g)) {
-    const sel = m[1] as string;
-    if (sel.trim().startsWith("@")) continue;
-    for (const c of sel.matchAll(/\.([a-zA-Z][a-zA-Z0-9_-]*)/g)) out.add(c[1] as string);
-  }
+  canonCache = out;
   return out;
 }
 
@@ -193,6 +183,22 @@ function isClassToken(token: string): boolean {
 }
 
 /**
+ * `src/**\/*.tsx` 의 경로(`src/…`)와 주석을 지운 원문. 가드 여럿이 같은 파일을 되풀이해 읽던 것을
+ * 한 번으로 줄인다 (2026-12-21).
+ */
+let tsxCache: { rel: string; text: string }[] | null = null;
+
+function tsxSources(): { rel: string; text: string }[] {
+  if (tsxCache !== null) return tsxCache;
+  tsxCache = execFileSync("find", ["src", "-name", "*.tsx"], { cwd: ROOT, encoding: "utf8" })
+    .trim()
+    .split("\n")
+    .filter((rel) => rel !== "")
+    .map((rel) => ({ rel, text: withoutComments(readFileSync(join(ROOT, rel), "utf8")) }));
+  return tsxCache;
+}
+
+/**
  * `.tsx` 가 실제로 화면에 붙이는 클래스 덩어리.
  *
  * ## `className=` 만 보면 부품을 놓친다
@@ -211,12 +217,12 @@ function isClassToken(token: string): boolean {
  * (`"M4 4l4-4M9…"`)까지 클래스로 오인하므로(1회차에 5건), 클래스 문법에 맞는 토큰만
  * 있고 그중 하나 이상이 알려진 클래스인 리터럴로 좁힌다.
  */
+let groupsCache: { names: string[]; file: string; line: number }[] | null = null;
+
 export function classNameGroups(): { names: string[]; file: string; line: number }[] {
+  if (groupsCache !== null) return groupsCache;
   const out: { names: string[]; file: string; line: number }[] = [];
   const known = new Set([...canonClasses(), ...generatedClasses()]);
-  const files = execFileSync("find", ["src", "-name", "*.tsx"], { cwd: ROOT, encoding: "utf8" })
-    .trim()
-    .split("\n");
   const looksLikeClassList = (blob: string): boolean => {
     const names = blob.split(/\s+/).filter(Boolean);
     // **토큰 2개 이상**만 본다. 단일 토큰은 prop 값일 때가 많다 —
@@ -228,8 +234,7 @@ export function classNameGroups(): { names: string[]; file: string; line: number
     if (!names.every(isClassToken)) return false;
     return names.some((n) => known.has(n));
   };
-  for (const rel of files) {
-    const txt = withoutComments(readFileSync(join(ROOT, rel), "utf8"));
+  for (const { rel, text: txt } of tsxSources()) {
     const seen = new Set<number>();
     const add = (blob: string, index: number): void => {
       const names = blob.split(/\s+/).filter(Boolean);
@@ -282,6 +287,7 @@ export function classNameGroups(): { names: string[]; file: string; line: number
       if (looksLikeClassList(blob)) add(blob, m.index ?? 0);
     }
   }
+  groupsCache = out;
   return out;
 }
 
@@ -302,22 +308,13 @@ let declCache: Map<string, UtilityDecl> | null = null;
 /**
  * Tailwind 가 만든 유틸리티의 속성과 순서.
  *
- * **정본을 뺀 입력으로 묻는다** — `utilityOnlyClasses()` 와 같은 이유다. 정본 클래스가
+ * **정본을 뺀 입력으로 묻는다** (`utilityOnlyInput()`). 정본 클래스가
  * 섞이면 「`.meta` 와 `.mono` 가 font-family 를 다툰다」 같은, 이 가드의 관할이 아닌
- * 것까지 나온다 (그쪽은 정본의 캐스케이드이고 G-C 가 공존 자체를 막는다).
+ * 것까지 나온다 (그쪽은 정본의 캐스케이드이고, 화면이 정본 클래스를 쓰는 것 자체는 `CanonSplit` 이 막는다).
  */
 export function utilityDeclarations(): Map<string, UtilityDecl> {
   if (declCache !== null) return declCache;
-  // **정본 `@import` 를 걷어낸다.** 걷지 않으면 임시 디렉터리에서 상대 경로가 풀리지
-  // 않아 Tailwind CLI 가 멈춘다. 파일 이름이 `tokens.app.css` 로 바뀔 수 있으므로
-  // 둘 다 받는다 (T075).
-  const theme = readFileSync(join(ROOT, "src/theme/tailwind.css"), "utf8").replace(
-    /@import\s+"\.\/tokens(?:\.app)?\.css"[^;]*;/,
-    "",
-  );
-  const tokens = readFileSync(join(ROOT, "src/theme/tokens.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-  const vars = Array.from(tokens.matchAll(/:root\s*\{[^}]*\}/g), (m) => m[0]).join("\n");
-  const css = runTailwindRaw(`${theme}\n${vars}\n`);
+  const css = UTILITY_CSS;
 
   const head = css.match(/@layer\s+utilities\s*\{/);
   const out = new Map<string, { props: Set<string>; order: number }>();
@@ -427,13 +424,13 @@ export function splitVariant(name: string): { variant: string; utility: string }
  *
  * 표의 값끼리는 **서로 조합하지 않는다.** `primary` 와 `danger` 는 동시에 붙지 않는다.
  */
+let composedCache: { names: string[]; file: string; line: number; via: string }[] | null = null;
+
 export function composedClassGroups(): { names: string[]; file: string; line: number; via: string }[] {
+  if (composedCache !== null) return composedCache;
   const out: { names: string[]; file: string; line: number; via: string }[] = [];
-  const files = execFileSync("find", ["src", "-name", "*.tsx"], { cwd: ROOT, encoding: "utf8" })
-    .trim()
-    .split("\n");
-  for (const rel of files) {
-    const txt = stripLineComments(withoutComments(readFileSync(join(ROOT, rel), "utf8")));
+  for (const { rel, text } of tsxSources()) {
+    const txt = stripLineComments(text);
     const consts = stringConstants(txt);
     const records = recordConstants(txt);
     for (const m of txt.matchAll(/\]\s*\.filter\(Boolean\)\s*\.join\(" "\)/g)) {
@@ -505,6 +502,7 @@ export function composedClassGroups(): { names: string[]; file: string; line: nu
       }
     }
   }
+  composedCache = out;
   return out;
 }
 

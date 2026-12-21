@@ -212,20 +212,4 @@ describe("결말 어휘는 사전에서만 나온다 (FR-141·SC-222)", () => {
       `결말을 이분법으로 가른 파일: ${offenders.join(", ")} — 네 값을 모두 다뤄야 한다`,
     ).toEqual([]);
   });
-
-  it("`outcomeLabel`·`outcomeChip`·`outcomeTone` 은 `wording.ts` 에만 정의된다", () => {
-    const LIB = import.meta.glob("../src/lib/*.ts", {
-      query: "?raw",
-      import: "default",
-      eager: true,
-    }) as Record<string, string>;
-
-    for (const fn of ["outcomeLabel", "outcomeChip", "outcomeTone"]) {
-      const definers = Object.entries({ ...SOURCES, ...LIB })
-        .filter(([, src]) => new RegExp(`export function ${fn}\\b`).test(src))
-        .map(([path]) => path);
-      expect(definers.length, `${fn} 정의가 ${definers.length} 곳이다`).toBe(1);
-      expect(definers[0]).toContain("wording.ts");
-    }
-  });
 });

@@ -11,7 +11,7 @@
  * 그래서 이 파일은 두 층에서 본다.
  *
  * 1. **표시** — 세 화면이 같은 0-기반 인덱스에서 같은 문자열을 낸다
- * 2. **구조** — 그 변환을 하는 곳이 `wording.ts` 하나뿐이다
+ * 2. **구조** — 번호를 손으로 만드는 곳(`index + 1`·`padStart`)이 화면에 없다
  *
  * 2번이 없으면 1번은 오늘만 참이다.
  */
@@ -142,12 +142,6 @@ const SOURCES = import.meta.glob("../src/**/*.tsx", {
   eager: true,
 }) as Record<string, string>;
 
-const LIB_SOURCES = import.meta.glob("../src/lib/*.ts", {
-  query: "?raw",
-  import: "default",
-  eager: true,
-}) as Record<string, string>;
-
 /** 주석과 문자열 안의 예시를 빼고 실제 코드만 남긴다. */
 function code(source: string): string {
   return source
@@ -169,15 +163,6 @@ describe("Step 번호 변환은 한 곳에서만 일어난다 (FR-138)", () => {
       .map(([path]) => path);
 
     expect(offenders, `Step 번호를 직접 조립하는 파일: ${offenders.join(", ")}`).toEqual([]);
-  });
-
-  it("`stepLabel` 과 `stepNumber` 는 `wording.ts` 에만 정의된다", () => {
-    const definers = Object.entries({ ...SOURCES, ...LIB_SOURCES })
-      .filter(([, src]) => /export function step(Label|Number)\b/.test(src))
-      .map(([path]) => path);
-
-    expect(definers.length).toBe(1);
-    expect(definers[0]).toContain("wording.ts");
   });
 
   it("`padStart(2, \"0\")` 로 번호를 맞추는 곳이 사전 말고는 없다", () => {

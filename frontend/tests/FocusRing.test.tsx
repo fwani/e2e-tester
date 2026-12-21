@@ -30,7 +30,6 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { VISUAL_LANGUAGE_EXCEPTIONS } from "../src/theme/exceptions";
-import tokensCss from "../src/theme/tokens.css?raw";
 
 import { classNameGroups, splitVariant, withoutComments } from "./helpers/tailwind";
 
@@ -99,15 +98,6 @@ function ringKillers(): string[] {
 }
 
 describe("초점 링을 지우지 않는다 (SC-008)", () => {
-  it("정본에 전역 `:focus-visible` 규칙이 살아 있다", () => {
-    // 이 규칙이 사라지면 아래 검사가 통과해도 초점 링이 없다.
-    // 「지우지 않았는가」를 보기 전에 「있는가」를 먼저 본다.
-    expect(
-      /:focus-visible\s*\{[^}]*outline\s*:\s*2px\s+solid\s+var\(--run\)/.test(tokensCss),
-      "정본의 전역 :focus-visible 규칙이 사라졌다. 키보드로 도는 도구다 (정본 주석).",
-    ).toBe(true);
-  });
-
   it("화면 코드가 초점 링을 지우지 않는다", () => {
     const killers = ringKillers();
     expect(

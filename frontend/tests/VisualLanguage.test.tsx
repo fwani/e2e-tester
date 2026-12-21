@@ -18,7 +18,7 @@
  *
  *     G-1  색 리터럴          #rgb~#rrggbbaa · rgb( · rgba( · hsl(
  *     G-2  인라인 시각 언어    background · border* · boxShadow · color · font* …
- *     G-3  정본에 없는 클래스
+ *     G-3  정본에 없는 클래스  → `ClassExistence` 의 G-B 가 더 엄격하게 본다 (2026-12-21 이관)
  *     G-6  죽은 예외
  *
  * ## 상한은 내려가기만 한다
@@ -32,7 +32,6 @@ import { describe, expect, it } from "vitest";
 import { VISUAL_LANGUAGE_EXCEPTIONS, isRegistered } from "../src/theme/exceptions";
 import { scan as rawScan } from "../scripts/count-violations.mjs";
 
-import { generatedClasses } from "./helpers/tailwind";
 import tokens from "../src/theme/tokens.css?raw";
 import uiContract from "../../specs/007-unify-test-screens/contracts/ui-contract.md?raw";
 
@@ -76,14 +75,6 @@ function stripComments(text: string): string {
 function repoPath(globKey: string): string {
   return globKey.replace(/^\.\.\//, "frontend/");
 }
-
-/**
- * Tailwind 가 실제로 만들어 내는 클래스. 015 T053.
- *
- * 이름 규칙을 형태로 추측하지 않는다 — 어간 목록으로 갈랐다가 정본 `.grid-head` 를
- * `grid-*` 유틸리티로 잘못 본 전례가 있다.
- */
-const TAILWIND_CLASSES = generatedClasses();
 
 interface Finding {
   file: string;
@@ -209,50 +200,6 @@ describe("L2 — 화면 코드가 정본만 소비하는가", () => {
     ]) {
       expect(CANON_CLASSES, `정본에 .${name} 이 없다`).toContain(name);
     }
-  });
-
-  it("G-3 — 화면이 정본에 없는 클래스를 쓰지 않는다", () => {
-    /*
-      C-8. 정본이 선언하지 않은 이름을 쓰면 그 자리는 **아무 형태도 받지 못한다** — 화면은
-      스타일이 빠진 채로 그려지고 검사는 초록이다. 008 전환 중에 실제로 그 상태가 있었다:
-      `.badge` 를 `.chip` 으로 통일한 순간 6개 파일이 존재하지 않는 클래스를 가리켰고,
-      675건이 전부 통과하는 동안 아무도 그것을 몰랐다.
-
-      **한계 — 문자열 리터럴만 본다.** `` className={`chip ${variant}`} `` 의 `${…}` 는
-      클래스 이름이 아니라 식이므로 통째로 버린다. 그 계산된 변형은 `theme/tone.ts` 의
-      `as const` 표가 좁히고, 아래 「정본이 형태 27종을 전부 선언한다」가 받친다.
-
-      ## 2026-09-10 (015 T053) — 판정 기준을 넓혔다. 검증 대상은 그대로다
-
-      015 가 Tailwind 를 들이면서 **형태의 출처가 둘이 됐다** — 정본과 Tailwind 산출물.
-      「정본에 있는가」만 물으면 `bg-panel`·`flex-none` 같은 정상 유틸리티가 전부 위반이
-      된다. 그것은 이 검사가 막으려던 것이 아니다.
-
-      이 검사가 묻는 것은 처음부터 **「그 자리가 아무 형태도 받지 못하는가」**였다
-      (008 에서 `.badge`→`.chip` 통일 후 6개 파일이 존재하지 않는 클래스를 가리켰고
-      675건이 전부 통과했다). 그 질문은 그대로 두고, 답이 될 수 있는 곳을 하나 늘린다.
-
-      Tailwind 쪽 판정은 **산출물을 실제로 조회한다** — 이름 규칙을 추측하지 않는다
-      (`tests/helpers/tailwind.ts`). 같은 것을 가드 G-B 가 더 촘촘히 보므로, 여기는
-      008 이 세운 축(G-1·G-2·G-3·G-6)의 일관성을 지키는 자리로 남는다.
-    */
-    const CLASS_ATTR = /className=(?:"([^"]*)"|\{`([^`]*)`\})/g;
-    const orphans: string[] = [];
-    for (const [key, raw] of Object.entries(SOURCES)) {
-      const file = repoPath(key);
-      for (const m of stripComments(raw).matchAll(CLASS_ATTR)) {
-        const literal = m[1] ?? (m[2] as string).replace(/\$\{[^}]*\}/g, " ");
-        for (const name of literal.split(/\s+/)) {
-          if (!/^[a-z][a-z0-9-]*$/.test(name)) continue;
-          if (CANON_CLASSES.has(name) || TAILWIND_CLASSES.has(name) || allowed(file, "G-3", name)) continue;
-          orphans.push(`${file} — .${name}`);
-        }
-      }
-    }
-    expect(
-      [...new Set(orphans)],
-      "정본이 선언하지 않은 클래스를 쓴다. 그 자리는 아무 형태도 받지 못한다",
-    ).toEqual([]);
   });
 
   it("G-4 — 정본에 확정 디자인에 없는 값이 없다", () => {
