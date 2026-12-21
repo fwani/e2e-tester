@@ -431,15 +431,20 @@ CI(`.github/workflows/ci.yml`)는 경계 검사 잡을 최우선으로 실행하
 # 개발 루프 — 브라우저·npm·픽스처 앱 없이 돈다
 cd backend && uv run pytest -m "not browser" -q
 
-# 커밋 전 — 전량
-cd backend && uv run pytest -q
+# 개발 중 — 바꾼 영역의 검증만 (경로를 좁힌다)
+cd backend && scripts/test-backend.sh tests/unit/test_secrets.py tests/contract/test_key_unlock.py
+
+# 병합 전 전량 — CI 가 돈다. 로컬에서 돌릴 때는 두 계층을 나눠 도는 스크립트로
+cd backend && scripts/test-backend.sh
 
 # 실브라우저 계층만
 cd backend && uv run pytest -m browser -q
 ```
 
-**빠진 것을 통과로 읽지 않는다.** `-m "not browser"` 는 개발 중 되돌림을 빠르게 보기
-위한 것이고, 커밋·CI 는 전량을 돈다. CI 는 두 계층을 **별도 잡으로 동시에** 돌린다
+**빠진 것을 통과로 읽지 않는다.** 개발 중에는 바꾼 영역이 영향을 줄 수 있는 검증만 돌리고,
+전량은 `main` 병합 전에 CI 가 돈다 (헌법 Quality Gate 6). 널리 import 되는 모듈(도메인 모델,
+Step DSL, locator 전략 등)을 바꿨다면 영향 범위가 넓으므로 로컬에서도 전량을 돈다. 병합 뒤
+실패가 나면 새 작업보다 먼저 고치거나 되돌린다. CI 는 두 계층을 **별도 잡으로 동시에** 돌린다
 (`.github/workflows/ci.yml` 의 `backend-fast`·`backend-browser`).
 
 ### 병렬 실행

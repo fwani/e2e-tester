@@ -1,7 +1,7 @@
 # 헌법 개정안: 테스트 경제성 (Quality Gates 3·4)
 
 - 작성일: 2026-12-21
-- 상태: **개정안 (승인 전)** — Governance 개정 절차 1단계
+- 상태: **승인·반영 (2026-12-21)** — 헌법 v1.2.0
 - 대상: `.specify/memory/constitution.md` Development Workflow & Quality Gates의 3(Tests), 4(No disabled tests)
 - 버전: 1.1.0 → **1.2.0 (MINOR)**
   - 원칙 I~V는 바꾸지 않는다.
@@ -109,6 +109,5 @@
 
 ## 5. 확인 필요
 
-- [ ] 개정 승인자 (Governance 2단계)
+- [x] 개정 승인 (2026-12-21, 프로젝트 메인테이너)
 - [ ] 병합 후 실패 허용 범위. 이 도구는 1인 로컬 도구이고 CI가 있으므로, Gate 6은 「병합 전 CI 전량」으로 두고 병합 후 실패 허용은 넣지 않았다. 더 완화할지 결정이 필요하다
-- [ ] 오류 메시지가 가리키는 `scripts/test-backend.sh`가 저장소에 없다. `tests/conftest.py`의 timing 안내 문구를 고쳐야 한다
