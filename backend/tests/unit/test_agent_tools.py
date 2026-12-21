@@ -71,3 +71,29 @@ def test_no_arbitrary_execution_tool_exists() -> None:
     assert surface == set(TOOL_NAMES), (
         f"선언되지 않은 공개 도구가 있다: {surface - set(TOOL_NAMES)}"
     )
+
+
+async def test_element_tools_refuse_to_act_without_an_intent() -> None:
+    """잡는 결함: AI 가 의도 없이 요소 Step 을 만들어, 화면이 바뀐 뒤 다시 찾을 근거가 없다.
+
+    029 FR-001·SC-006. 거절은 실패 계수에 들지 않는다 — 형식 오류이지 조작 실패가 아니다.
+    요소 조작은 하나의 공통 경로(`_act_on_element`)를 지나므로 대표로 둘만 본다: 그 경로를
+    지나는 `click`, 그 전에 민감 값을 봉인할 수 있는 `fill`.
+    """
+    made: list[object] = []
+
+    async def on_step(step: object) -> None:  # pragma: no cover - 불리면 실패
+        made.append(step)
+
+    box = BrowserToolbox(
+        session=None,  # type: ignore[arg-type]
+        executor=None,  # type: ignore[arg-type]
+        allocate_step_id=lambda: "step-99",
+        on_step=on_step,
+    )
+
+    for call in (box.click("e1"), box.fill("e1", "값", intent="  ")):
+        result = await call
+        assert "intent" in result["error"]
+    assert made == []
+    assert box.limits.failures_by_element == {}

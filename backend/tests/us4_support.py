@@ -62,7 +62,7 @@ def _pick(state: dict[str, Any], predicate: Callable[[dict[str, Any]], bool]) ->
 def click_named(name: str) -> Action:
     def action(state: dict[str, Any]) -> tuple[str, dict[str, Any]]:
         ref = _pick(state, lambda e: (e.get("name") or "") == name)
-        return ("click", {"element_ref": ref})
+        return ("click", {"element_ref": ref, "intent": f"{name} 누르기"})
 
     return action
 
@@ -70,7 +70,7 @@ def click_named(name: str) -> Action:
 def fill_named(name: str, value: str) -> Action:
     def action(state: dict[str, Any]) -> tuple[str, dict[str, Any]]:
         ref = _pick(state, lambda e: (e.get("name") or "") == name)
-        return ("fill", {"element_ref": ref, "value": value})
+        return ("fill", {"element_ref": ref, "value": value, "intent": f"{name} 입력"})
 
     return action
 
@@ -80,7 +80,7 @@ def fill_password(value: str) -> Action:
 
     def action(state: dict[str, Any]) -> tuple[str, dict[str, Any]]:
         ref = _pick(state, lambda e: e.get("type") == "password")
-        return ("fill", {"element_ref": ref, "value": value})
+        return ("fill", {"element_ref": ref, "value": value, "intent": "비밀번호 입력"})
 
     return action
 
@@ -88,7 +88,7 @@ def fill_password(value: str) -> Action:
 def select_named(name: str, value: str) -> Action:
     def action(state: dict[str, Any]) -> tuple[str, dict[str, Any]]:
         ref = _pick(state, lambda e: (e.get("name") or "") == name)
-        return ("select", {"element_ref": ref, "value": value})
+        return ("select", {"element_ref": ref, "value": value, "intent": f"{name} 고르기"})
 
     return action
 
@@ -124,9 +124,8 @@ def assert_text(
         if timeout_ms is not None:
             args["timeout_ms"] = timeout_ms
         if ref_name is not None:
-            args["element_ref"] = _pick(
-                state, lambda e: (e.get("name") or "") == ref_name
-            )
+            args["element_ref"] = _pick(state, lambda e: (e.get("name") or "") == ref_name)
+            args["intent"] = f"{ref_name} 글자 확인"
         return ("assert_condition", args)
 
     return action
@@ -143,7 +142,7 @@ def click_missing() -> Action:
     """존재하지 않는 참조로 클릭한다. 도구 실패 경로를 만든다."""
 
     def action(_state: dict[str, Any]) -> tuple[str, dict[str, Any]]:
-        return ("click", {"element_ref": "e-does-not-exist"})
+        return ("click", {"element_ref": "e-does-not-exist", "intent": "없는 요소 누르기"})
 
     return action
 
@@ -187,9 +186,7 @@ class _FakeText:
         self.text = text
 
 
-def scripted_driver(
-    script: Sequence[Action], stop_reason: str = "end_turn"
-) -> Callable[..., Any]:
+def scripted_driver(script: Sequence[Action], stop_reason: str = "end_turn") -> Callable[..., Any]:
     """대본대로 도구를 부르는 가짜 모델.
 
     한 동작마다 메시지 하나를 낸다 — 실제 tool runner 도 턴마다 메시지를 내므로, 에이전트

@@ -18,7 +18,7 @@ from __future__ import annotations
 from typing import Annotated
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 
 from itb.api.errors import ErrorCode, bad_request, conflict, not_found
 from itb.api.routes.sessions import SessionWork, require_paused, work_of
@@ -106,6 +106,11 @@ class PatchStepRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     label: str | None = Field(default=None, min_length=1, max_length=200)
+    intent: str | None = Field(default=None, max_length=200)
+    """Step 의도 (029 FR-004). **`null` 을 명시하면 지운다** — 보내지 않으면 그대로다.
+
+    빈 문자열도 지우기다. 줄바꿈은 편집 핵심이 거절한다.
+    """
     value: str | None = Field(default=None, max_length=4000)
     timeout_ms: int | None = Field(default=None, ge=1, le=60_000)
     file_name: str | None = Field(default=None, min_length=1, max_length=255)
@@ -309,7 +314,13 @@ async def patch(
             value=body.value,
             timeout_ms=body.timeout_ms,
             file_name=body.file_name,
+            intent=body.intent,
+            clear_intent="intent" in body.model_fields_set and not (body.intent or "").strip(),
         )
+    except ValidationError as exc:
+        raise bad_request(
+            ErrorCode.DEFINITION_INVALID, "의도는 줄바꿈 없는 한 문장이어야 합니다."
+        ) from exc
     except (ValueNotSupportedError, FieldNotSupportedError) as exc:
         raise bad_request(ErrorCode.DEFINITION_INVALID, str(exc)) from exc
     _apply_edit(w, result)

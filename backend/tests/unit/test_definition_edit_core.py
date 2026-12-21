@@ -365,3 +365,16 @@ def test_실행_위치_뒤의_편집에는_경고가_없다() -> None:
         _mk({"type": "navigate", "id": "step-09", "label": "뒤에 이동", "url": "/x"}),
         at=2,
     ).warnings
+
+
+def test_update_step_sets_validates_and_clears_intent() -> None:
+    """잡는 결함: 고친 의도가 검증 없이 줄바꿈째 저장되거나, 지운 의도가 남는다 (029 FR-004)."""
+    from pydantic import ValidationError
+
+    steps = [_mk({"type": "click", "id": "step-01", "label": "x", "target": TARGET})]
+    set_ = update_step(steps, 0, "step-01", intent="검색 조건을 초기화한다")
+    assert set_.steps[0].intent == "검색 조건을 초기화한다"
+    with pytest.raises(ValidationError):
+        update_step(steps, 0, "step-01", intent="두 줄\n의도")
+    cleared = update_step(set_.steps, 0, "step-01", clear_intent=True)
+    assert cleared.steps[0].intent is None

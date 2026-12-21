@@ -465,6 +465,18 @@ class AttemptLimits:
             self.steps_at_attempt_start = step_count
 
 
+INTENT_MAX_CHARS = 200
+"""Step 의도 길이 상한 — `IntentText` 와 같은 값이다 (029 FR-001)."""
+
+INTENT_MISSING = (
+    "intent 가 필요합니다 — 이 조작이 하려는 일을 한 문장으로 적어 다시 호출하세요 "
+    "(예: 「검색 조건을 초기화한다」)."
+)
+INTENT_MALFORMED = (
+    f"intent 는 줄바꿈 없는 {INTENT_MAX_CHARS}자 이하 한 문장이어야 합니다. "
+    "줄여서 다시 호출하세요."
+)
+
 STOP_NOTICE = {
     "stop": True,
     "message": (
@@ -577,6 +589,13 @@ EditSink = Callable[["EditResult"], Awaitable[None]]
 `StepSink` 와 대칭이다 — 그쪽은 「새 Step 하나」를, 이쪽은 「바뀐 목록 전체」를 나른다.
 편집 연산(`step_edits`)이 새 목록을 돌려주므로 모양이 그렇게 갈린다.
 """
+
+
+def _clean_intent(intent: str | None) -> str | None:
+    """앞뒤 공백을 걷는다. 비면 ``None`` — Step 모델의 규칙과 같다."""
+    if intent is None:
+        return None
+    return intent.strip() or None
 
 
 @dataclass(slots=True)
@@ -988,28 +1007,35 @@ class BrowserToolbox:
 
     # ─── 조작 도구 — Step 과 1:1 ───────────────────────────────────────────
 
-    async def click(self, element_ref: str) -> dict[str, Any]:
+    async def click(self, element_ref: str, intent: str | None = None) -> dict[str, Any]:
         return await self._act_on_element(
-            element_ref, lambda step_id, target, tab: ClickStep(
+            element_ref, intent=intent, make_step=lambda step_id, target, tab: ClickStep(
                 id=step_id, label=self._label(element_ref, "클릭"), author=self.author,
                 tab=tab, target=target,
             )
         )
 
-    async def hover(self, element_ref: str) -> dict[str, Any]:
+    async def hover(self, element_ref: str, intent: str | None = None) -> dict[str, Any]:
         return await self._act_on_element(
-            element_ref, lambda step_id, target, tab: HoverStep(
+            element_ref, intent=intent, make_step=lambda step_id, target, tab: HoverStep(
                 id=step_id, label=self._label(element_ref, "에 마우스 올리기"),
                 author=self.author, tab=tab, target=target,
             )
         )
 
-    async def fill(self, element_ref: str, value: str) -> dict[str, Any]:
+    async def fill(
+        self, element_ref: str, value: str, intent: str | None = None
+    ) -> dict[str, Any]:
         """입력. **비밀번호 유형 필드의 값은 변수 참조로 바꿔 저장한다** (FR-082a).
 
         AI 가 넣은 값도 사람이 넣은 값과 같은 규칙을 지나야 한다 — 경로에 따라 한쪽만
         평문이 남으면 그 사실은 그 경로를 지나는 테스트가 없을 때 드러나지 않는다.
+
+        **의도부터 본다** — 의도 없이 거절될 호출이 민감 값을 먼저 봉인하면 쓰이지 않는
+        변수가 남는다.
         """
+        if (refusal := self._intent_refusal(intent, required=True)) is not None:
+            return refusal
         observed = self.refs.get(element_ref)
         stored = value
         if observed is not None and await self._is_password(observed):
@@ -1030,22 +1056,28 @@ class BrowserToolbox:
 
         return await self._act_on_element(
             element_ref,
-            lambda step_id, target, tab: FillStep(
+            intent=intent,
+            make_step=lambda step_id, target, tab: FillStep(
                 id=step_id, label=self._label(element_ref, "입력"), author=self.author,
                 tab=tab, target=target, value=stored,
             ),
         )
 
-    async def select(self, element_ref: str, value: str) -> dict[str, Any]:
+    async def select(
+        self, element_ref: str, value: str, intent: str | None = None
+    ) -> dict[str, Any]:
         return await self._act_on_element(
             element_ref,
-            lambda step_id, target, tab: SelectStep(
+            intent=intent,
+            make_step=lambda step_id, target, tab: SelectStep(
                 id=step_id, label=self._label(element_ref, "선택"), author=self.author,
                 tab=tab, target=target, value=value,
             ),
         )
 
-    async def upload(self, element_ref: str, file_name: str) -> dict[str, Any]:
+    async def upload(
+        self, element_ref: str, file_name: str, intent: str | None = None
+    ) -> dict[str, Any]:
         """파일 입력에 파일을 넣는다 (2026-09-09 · `upload` Step).
 
         **AI 도 이 Step 을 만들 수 있어야 한다.** 도구 표면과 Step 종류는 1:1 이고
@@ -1067,7 +1099,8 @@ class BrowserToolbox:
             }
         return await self._act_on_element(
             element_ref,
-            lambda step_id, target, tab: UploadStep(
+            intent=intent,
+            make_step=lambda step_id, target, tab: UploadStep(
                 id=step_id,
                 label=f"{self._label(element_ref, '에 파일 올리기')} ({name})",
                 author=self.author,
@@ -1077,7 +1110,9 @@ class BrowserToolbox:
             ),
         )
 
-    async def press(self, element_ref: str, key: str) -> dict[str, Any]:
+    async def press(
+        self, element_ref: str, key: str, intent: str | None = None
+    ) -> dict[str, Any]:
         """대상 요소에 키를 누른다 (023 · `press` Step).
 
         ## 이 도구가 없어서 작성이 중단됐다
@@ -1107,7 +1142,8 @@ class BrowserToolbox:
             }
         return await self._act_on_element(
             element_ref,
-            lambda step_id, target, tab: PressStep(
+            intent=intent,
+            make_step=lambda step_id, target, tab: PressStep(
                 id=step_id,
                 # **녹화 경로와 같은 함수를 쓴다** (023 FR-059). 각자 만들면 같은 동작이
                 # 목록에서 다르게 불리고, 사용자는 두 Step 이 다른 일을 한다고 읽는다.
@@ -1119,8 +1155,12 @@ class BrowserToolbox:
             ),
         )
 
-    async def drag(self, element_ref: str, drop_ref: str) -> dict[str, Any]:
+    async def drag(
+        self, element_ref: str, drop_ref: str, intent: str | None = None
+    ) -> dict[str, Any]:
         """끌어다 놓기. **양 끝을 모두 요구한다** (contracts/step-dsl §hover 와 drag)."""
+        if (refusal := self._intent_refusal(intent, required=True)) is not None:
+            return refusal
         drop = self.refs.get(drop_ref)
         if drop is None:
             return {
@@ -1138,7 +1178,8 @@ class BrowserToolbox:
 
         return await self._act_on_element(
             element_ref,
-            lambda step_id, target, tab_index: DragStep(
+            intent=intent,
+            make_step=lambda step_id, target, tab_index: DragStep(
                 id=step_id,
                 label=self._label(element_ref, f"을 {drop.name or drop_ref} 으로 끌어다 놓기"),
                 author=self.author,
@@ -1148,8 +1189,10 @@ class BrowserToolbox:
             ),
         )
 
-    async def navigate(self, url: str) -> dict[str, Any]:
-        """화면 이동. 요소를 지목하지 않는 유일한 조작 도구다."""
+    async def navigate(self, url: str, intent: str | None = None) -> dict[str, Any]:
+        """화면 이동. 요소를 지목하지 않는 유일한 조작 도구다. 의도는 선택이다."""
+        if (refusal := self._intent_refusal(intent, required=False)) is not None:
+            return refusal
         if not self.limits.record_call():
             return dict(STOP_NOTICE)
         if not url.startswith(("http://", "https://")):
@@ -1158,6 +1201,7 @@ class BrowserToolbox:
             id=self.allocate_step_id(),
             label=f"화면 이동 {url}",
             author=self.author,
+            intent=_clean_intent(intent),
             tab=self.session.active_tab_index,
             url=url,
         )
@@ -1181,6 +1225,7 @@ class BrowserToolbox:
         value: str | None = None,
         match: str = "equals",
         timeout_ms: int | None = None,
+        intent: str | None = None,
     ) -> dict[str, Any]:
         """검증 Step 을 만들고 **즉시 확인한다** (FR-013a 의 4종만).
 
@@ -1203,7 +1248,12 @@ class BrowserToolbox:
 
         가르는 기준은 **언제 실패했는가**가 아니라 **무엇이 실패했는가**다 —
         참조 해석 실패는 대상 없음, 검증 판정 실패는 어긋남이다.
+
+        의도는 요소를 볼 때만 필수다 (029 agent-tools §1) — 주소 검증에는 다시 찾을 요소가 없다.
         """
+        refusal = self._intent_refusal(intent, required=element_ref is not None)
+        if refusal is not None:
+            return refusal
         if not self.limits.record_call():
             return dict(STOP_NOTICE)
         try:
@@ -1258,6 +1308,7 @@ class BrowserToolbox:
                 id=self.allocate_step_id(),
                 label=self._assertion_label(assertion),
                 author=self.author,
+                intent=_clean_intent(intent),
                 tab=tab,
                 assertion=assertion,
                 **extra,
@@ -1687,12 +1738,19 @@ class BrowserToolbox:
     async def _act_on_element(
         self,
         element_ref: str,
+        *,
+        intent: str | None,
         make_step: Callable[[str, Any, int], Step],
     ) -> dict[str, Any]:
         """요소를 지목하는 조작의 공통 경로.
 
         **후보 수집·검증은 여기서 제품이 한다** — 에이전트가 준 것은 참조 하나뿐이다.
+
+        **의도가 없으면 조작하지 않는다** (029 FR-001). 화면이 바뀐 뒤 이 Step 을 다시 찾을
+        근거가 의도이므로, 의도 없는 요소 Step 은 만들지 않는다.
         """
+        if (refusal := self._intent_refusal(intent, required=True)) is not None:
+            return refusal
         if not self.limits.record_call():
             return dict(STOP_NOTICE)
         observed = self.refs.get(element_ref)
@@ -1752,7 +1810,28 @@ class BrowserToolbox:
             }
 
         step = make_step(self.allocate_step_id(), target, tab)
+        step = step.model_copy(update={"intent": _clean_intent(intent)})
         return await self._execute(step, element=element_ref)
+
+    def _intent_refusal(self, intent: str | None, *, required: bool) -> dict[str, Any] | None:
+        """의도 형식을 본다. 문제가 있으면 거절문을, 없으면 ``None`` 을 돌려준다.
+
+        **실패 계수에 넣지 않는다** (029 R8) — 형식 오류이지 화면 조작 실패가 아니다. 대신
+        호출 예산은 쓴다. 쓰지 않으면 의도를 계속 빠뜨리는 모델이 예산에 걸리지 않고 돈다.
+        """
+        cleaned = _clean_intent(intent)
+        if cleaned is None:
+            problem = INTENT_MISSING if required else None
+        elif len(cleaned) > INTENT_MAX_CHARS or "\n" in cleaned or "\r" in cleaned:
+            problem = INTENT_MALFORMED
+        else:
+            problem = None
+        if problem is None:
+            return None
+        if not self.limits.record_call():
+            return dict(STOP_NOTICE)
+        self.journal.note("조작", "거절됨: 의도(intent) 형식")
+        return {"error": problem}
 
     async def _execute(
         self, step: Step, element: str, *, keep_on_failure: bool = False
@@ -2021,46 +2100,69 @@ def build_tools(toolbox: BrowserToolbox) -> list[Any]:
         return await toolbox.find_by_text(text, tab)
 
     @beta_async_tool
-    async def click(element_ref: str) -> dict[str, Any]:
-        """요소를 클릭한다. 성공하면 클릭 Step 으로 기록된다."""
-        return await toolbox.click(element_ref)
+    async def click(element_ref: str, intent: str) -> dict[str, Any]:
+        """요소를 클릭한다. 성공하면 클릭 Step 으로 기록된다.
+
+        `intent` — 이 조작이 하려는 일을 한 문장으로 (예: 「검색 조건을 초기화한다」). 화면
+        문구를 옮기지 말고 목적을 쓴다. 화면이 바뀌어 요소를 다시 찾을 때 근거가 된다.
+        """
+        return await toolbox.click(element_ref, intent)
 
     @beta_async_tool
-    async def fill(element_ref: str, value: str) -> dict[str, Any]:
-        """입력 필드에 값을 넣는다. 성공하면 입력 Step 으로 기록된다."""
-        return await toolbox.fill(element_ref, value)
+    async def fill(element_ref: str, value: str, intent: str) -> dict[str, Any]:
+        """입력 필드에 값을 넣는다. 성공하면 입력 Step 으로 기록된다.
+
+        `intent` — 이 조작이 하려는 일을 한 문장으로 (예: 「검색 조건을 초기화한다」). 화면
+        문구를 옮기지 말고 목적을 쓴다. 화면이 바뀌어 요소를 다시 찾을 때 근거가 된다.
+        """
+        return await toolbox.fill(element_ref, value, intent)
 
     @beta_async_tool
-    async def select(element_ref: str, value: str) -> dict[str, Any]:
-        """셀렉트 박스에서 값을 고른다. 성공하면 선택 Step 으로 기록된다."""
-        return await toolbox.select(element_ref, value)
+    async def select(element_ref: str, value: str, intent: str) -> dict[str, Any]:
+        """셀렉트 박스에서 값을 고른다. 성공하면 선택 Step 으로 기록된다.
+
+        `intent` — 이 조작이 하려는 일을 한 문장으로 (예: 「검색 조건을 초기화한다」). 화면
+        문구를 옮기지 말고 목적을 쓴다. 화면이 바뀌어 요소를 다시 찾을 때 근거가 된다.
+        """
+        return await toolbox.select(element_ref, value, intent)
 
     @beta_async_tool
-    async def navigate(url: str) -> dict[str, Any]:
-        """주소로 이동한다. http·https 만 허용된다."""
-        return await toolbox.navigate(url)
+    async def navigate(url: str, intent: str | None = None) -> dict[str, Any]:
+        """주소로 이동한다. http·https 만 허용된다. `intent` 는 선택이다."""
+        return await toolbox.navigate(url, intent)
 
     @beta_async_tool
-    async def hover(element_ref: str) -> dict[str, Any]:
-        """요소에 마우스를 올린다. hover 로만 열리는 메뉴에 쓴다."""
-        return await toolbox.hover(element_ref)
+    async def hover(element_ref: str, intent: str) -> dict[str, Any]:
+        """요소에 마우스를 올린다. hover 로만 열리는 메뉴에 쓴다.
+
+        `intent` — 이 조작이 하려는 일을 한 문장으로 (예: 「검색 조건을 초기화한다」). 화면
+        문구를 옮기지 말고 목적을 쓴다. 화면이 바뀌어 요소를 다시 찾을 때 근거가 된다.
+        """
+        return await toolbox.hover(element_ref, intent)
 
     @beta_async_tool
-    async def drag(element_ref: str, drop_ref: str) -> dict[str, Any]:
-        """요소를 다른 요소 위로 끌어다 놓는다. 양 끝 참조가 모두 필요하다."""
-        return await toolbox.drag(element_ref, drop_ref)
+    async def drag(element_ref: str, drop_ref: str, intent: str) -> dict[str, Any]:
+        """요소를 다른 요소 위로 끌어다 놓는다. 양 끝 참조가 모두 필요하다.
+
+        `intent` — 이 조작이 하려는 일을 한 문장으로 (예: 「검색 조건을 초기화한다」). 화면
+        문구를 옮기지 말고 목적을 쓴다. 화면이 바뀌어 요소를 다시 찾을 때 근거가 된다.
+        """
+        return await toolbox.drag(element_ref, drop_ref, intent)
 
     @beta_async_tool
-    async def upload(element_ref: str, file_name: str) -> dict[str, Any]:
+    async def upload(element_ref: str, file_name: str, intent: str) -> dict[str, Any]:
         """파일 입력에 파일을 넣는다.
 
         확장자를 포함한 이름을 주면 그 이름으로 기록된다 (예: ``보고서.xlsx``). 내용은
         비어 있으므로, 서버가 파일 내용을 읽는 화면에는 쓸 수 없다.
+
+        `intent` — 이 조작이 하려는 일을 한 문장으로 (예: 「검색 조건을 초기화한다」). 화면
+        문구를 옮기지 말고 목적을 쓴다. 화면이 바뀌어 요소를 다시 찾을 때 근거가 된다.
         """
-        return await toolbox.upload(element_ref, file_name)
+        return await toolbox.upload(element_ref, file_name, intent)
 
     @beta_async_tool
-    async def press(element_ref: str, key: str) -> dict[str, Any]:
+    async def press(element_ref: str, key: str, intent: str) -> dict[str, Any]:
         """대상 요소에 키를 누른다.
 
         **입력 후 키로 확정하는 칸에 쓴다.** 「태그를 입력한 뒤 Enter 또는 Space를 눌러
@@ -2070,8 +2172,11 @@ def build_tools(toolbox: BrowserToolbox) -> list[Any]:
         `key` 는 Enter / Space / Tab / Escape 중 하나다. 글자를 입력하려면 `fill` 을 쓴다.
 
         `element_ref` 가 **필요하다** — 포커스된 곳이 아니라 그 요소에 키를 보낸다.
+
+        `intent` — 이 조작이 하려는 일을 한 문장으로 (예: 「검색 조건을 초기화한다」). 화면
+        문구를 옮기지 말고 목적을 쓴다. 화면이 바뀌어 요소를 다시 찾을 때 근거가 된다.
         """
-        return await toolbox.press(element_ref, key)
+        return await toolbox.press(element_ref, key, intent)
 
     @beta_async_tool
     async def assert_condition(
@@ -2080,6 +2185,7 @@ def build_tools(toolbox: BrowserToolbox) -> list[Any]:
         value: str | None = None,
         match: str = "equals",
         timeout_ms: int | None = None,
+        intent: str | None = None,
     ) -> dict[str, Any]:
         """화면 상태를 검증한다.
 
@@ -2096,8 +2202,12 @@ def build_tools(toolbox: BrowserToolbox) -> list[Any]:
 
         **기대와 달라도 Step 으로 기록된다.** 그때는 결함 후보로 표시되며, 값을 바꾸거나
         조건을 뒤집어 다시 시도하면 안 된다.
+
+        `intent` 는 `element_ref` 를 줄 때 필수다 — 무엇을 확인하려는지 한 문장으로.
         """
-        return await toolbox.assert_condition(kind, element_ref, value, match, timeout_ms)
+        return await toolbox.assert_condition(
+            kind, element_ref, value, match, timeout_ms, intent
+        )
 
     @beta_async_tool
     async def close_tab(tab: int) -> dict[str, Any]:
@@ -2199,6 +2309,16 @@ MCP_SERVER_NAME = "itb"
 
 _REF = {"type": "string", "description": "observe_page 가 준 element_ref"}
 
+_INTENT = {
+    "type": "string",
+    "maxLength": INTENT_MAX_CHARS,
+    "description": (
+        "이 조작이 하려는 일을 사람이 읽을 한 문장으로. 화면 문구를 옮기지 말고 목적을 쓴다 "
+        "(예: 「검색 조건을 초기화한다」). 줄바꿈 없이, 입력값·비밀번호는 쓰지 않는다. "
+        "화면이 바뀌어 요소를 다시 찾을 때 이 문장이 근거가 된다."
+    ),
+}
+
 TOOL_SCHEMAS: dict[str, tuple[str, dict[str, Any]]] = {
     "list_tabs": (
         "열린 탭 목록과 활성 탭을 돌려준다. 화면을 조작하지 않는다.",
@@ -2246,39 +2366,51 @@ TOOL_SCHEMAS: dict[str, tuple[str, dict[str, Any]]] = {
     ),
     "click": (
         "요소를 클릭한다. 성공하면 클릭 Step 으로 기록된다.",
-        {"type": "object", "properties": {"element_ref": _REF}, "required": ["element_ref"]},
+        {
+            "type": "object",
+            "properties": {"element_ref": _REF, "intent": _INTENT},
+            "required": ["element_ref", "intent"],
+        },
     ),
     "fill": (
         "입력 필드에 값을 넣는다. 성공하면 입력 Step 으로 기록된다.",
         {
             "type": "object",
-            "properties": {"element_ref": _REF, "value": {"type": "string"}},
-            "required": ["element_ref", "value"],
+            "properties": {"element_ref": _REF, "value": {"type": "string"}, "intent": _INTENT},
+            "required": ["element_ref", "value", "intent"],
         },
     ),
     "select": (
         "셀렉트 박스에서 값을 고른다. 성공하면 선택 Step 으로 기록된다.",
         {
             "type": "object",
-            "properties": {"element_ref": _REF, "value": {"type": "string"}},
-            "required": ["element_ref", "value"],
+            "properties": {"element_ref": _REF, "value": {"type": "string"}, "intent": _INTENT},
+            "required": ["element_ref", "value", "intent"],
         },
     ),
     "navigate": (
         "주소로 이동한다. http·https 만 허용된다.",
-        {"type": "object", "properties": {"url": {"type": "string"}}, "required": ["url"]},
+        {
+            "type": "object",
+            "properties": {"url": {"type": "string"}, "intent": _INTENT},
+            "required": ["url"],
+        },
     ),
     "hover": (
         "요소에 마우스를 올린다. hover 로만 열리는 메뉴에 쓴다.",
-        {"type": "object", "properties": {"element_ref": _REF}, "required": ["element_ref"]},
+        {
+            "type": "object",
+            "properties": {"element_ref": _REF, "intent": _INTENT},
+            "required": ["element_ref", "intent"],
+        },
     ),
     "upload": (
         "파일 입력에 파일을 넣는다. 확장자를 포함한 이름을 주면 그 이름으로 기록된다 "
         "(내용은 비어 있다).",
         {
             "type": "object",
-            "properties": {"element_ref": _REF, "file_name": {"type": "string"}},
-            "required": ["element_ref", "file_name"],
+            "properties": {"element_ref": _REF, "file_name": {"type": "string"}, "intent": _INTENT},
+            "required": ["element_ref", "file_name", "intent"],
         },
     ),
     "press": (
@@ -2291,16 +2423,17 @@ TOOL_SCHEMAS: dict[str, tuple[str, dict[str, Any]]] = {
             "properties": {
                 "element_ref": _REF,
                 "key": {"type": "string", "enum": [k.value for k in PressKey]},
+                "intent": _INTENT,
             },
-            "required": ["element_ref", "key"],
+            "required": ["element_ref", "key", "intent"],
         },
     ),
     "drag": (
         "요소를 다른 요소 위로 끌어다 놓는다. 양 끝 참조가 모두 필요하다.",
         {
             "type": "object",
-            "properties": {"element_ref": _REF, "drop_ref": _REF},
-            "required": ["element_ref", "drop_ref"],
+            "properties": {"element_ref": _REF, "drop_ref": _REF, "intent": _INTENT},
+            "required": ["element_ref", "drop_ref", "intent"],
         },
     ),
     "assert_condition": (
@@ -2329,6 +2462,10 @@ TOOL_SCHEMAS: dict[str, tuple[str, dict[str, Any]]] = {
                     "default": "equals",
                 },
                 "timeout_ms": {"type": "integer", "minimum": 1, "maximum": 60000},
+                "intent": {
+                    **_INTENT,
+                    "description": "element_ref 를 줄 때 필수. " + _INTENT["description"],
+                },
             },
             "required": ["kind"],
         },

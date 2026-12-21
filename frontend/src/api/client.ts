@@ -620,6 +620,8 @@ export type EditOp =
       tab?: number;
       url?: string;
       assertion_value?: string;
+      /** 029 FR-004 — 의도. `null`·빈 문자열은 지우기 */
+      intent?: string | null;
       /**
        * 결함 후보 표시를 걷어낸다 (020 FR-027).
        *
@@ -1197,6 +1199,8 @@ export const sessions = {
       sensitive?: boolean;
       /** 올릴 파일의 이름 — `upload` Step 만 갖는다 (2026-09-09) */
       file_name?: string;
+      /** 029 FR-004 — `null` 은 지우기, 생략은 그대로 */
+      intent?: string | null;
     },
   ) => patch<StepsResponse>(`/api/sessions/${id}/steps/${stepId}`, body),
   /** 검증 Step 추가 (FR-037·FR-013a). */

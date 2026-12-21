@@ -411,6 +411,16 @@ def _tab_open_lines(tab: int, opener_lines: list[str]) -> list[str]:
     ]
 
 
+def intent_comment(intent: str) -> str:
+    """Step 의도를 한 줄 주석으로 (029 dsl-contract §3).
+
+    정의 검증이 줄바꿈을 막지만 여기서도 공백으로 바꾼다 — 줄바꿈이 들어오면 다음 줄이
+    주석 밖에서 코드로 실행된다. 막는 자리가 하나면 그 하나가 뚫렸을 때 내보낸 테스트가
+    임의 코드를 품는다.
+    """
+    return "// 의도: " + " ".join(intent.split())
+
+
 def generate_body(test: Test) -> list[str]:
     """테스트 본문 줄들. 탭 준비를 앞당겨 끼워 넣는다."""
     values = ValueRenderer.of(test)
@@ -438,6 +448,10 @@ def generate_body(test: Test) -> list[str]:
             )
             lines.append(f"await {var}.waitForLoadState();")
             known_tabs.add(step.tab)
+
+        # 029 FR-007 — 의도는 **주석으로만** 싣는다. 실행 줄은 의도 유무와 무관하다.
+        if step.intent:
+            lines.append(intent_comment(step.intent))
 
         # 제품의 재실행과 **같은 자리에서 같은 것을 기다린다** (원칙 IV·V, 2026-09-30).
         #

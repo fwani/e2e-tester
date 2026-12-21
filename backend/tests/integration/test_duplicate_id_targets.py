@@ -65,7 +65,14 @@ def fill_by_placeholder(placeholder: str, value: str) -> Action:
     def action(state: dict[str, Any]) -> tuple[str, dict[str, Any]]:
         for element in state.get("elements") or []:
             if element.get("placeholder") == placeholder:
-                return ("fill", {"element_ref": str(element["element_ref"]), "value": value})
+                return (
+                    "fill",
+                    {
+                        "intent": "테스트 조작",
+                        "element_ref": str(element["element_ref"]),
+                        "value": value,
+                    },
+                )
         pytest.fail(
             f"관찰 결과에 placeholder={placeholder} 인 요소가 없다. "
             f"관찰된 것: {[e.get('placeholder') for e in state.get('elements') or []]}"
@@ -79,7 +86,10 @@ def click_by_id(element_id: str) -> Action:
     def action(state: dict[str, Any]) -> tuple[str, dict[str, Any]]:
         for element in state.get("elements") or []:
             if element.get("id") == element_id:
-                return ("click", {"element_ref": str(element["element_ref"])})
+                return (
+                    "click",
+                    {"intent": "테스트 조작", "element_ref": str(element["element_ref"])},
+                )
         pytest.fail(f"관찰 결과에 id={element_id} 인 요소가 없다")
         raise AssertionError  # pragma: no cover
 

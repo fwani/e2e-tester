@@ -214,6 +214,8 @@ function preview(test: Test, ops: EditOp[]): Test {
         if (op.assertion_value !== undefined && "assertion" in s) {
           next.assertion = { ...s.assertion, value: op.assertion_value };
         }
+        // 029 — 빈 칸은 「의도 없음」. 서버도 같은 규칙으로 저장한다.
+        if (op.intent !== undefined) next.intent = op.intent?.trim() ? op.intent : null;
         // 020 FR-029 — 표시와 기록이 **함께** 사라진다. 미리보기도 저장 결과와 같아야
         // 한다 — 다르면 사용자가 저장 전에 본 것과 저장 후가 어긋난다.
         if (op.clear_mismatch === true && "mismatch" in s) next.mismatch = null;
@@ -1526,6 +1528,7 @@ function describeOp(op: EditOp, steps: Step[]): string {
         op.tab !== undefined ? "탭" : null,
         op.url !== undefined ? "주소" : null,
         op.assertion_value !== undefined ? "기대값" : null,
+        op.intent !== undefined ? "의도" : null,
         op.clear_mismatch === true ? "결함 후보 표시 해제" : null,
       ].filter((f): f is string => f !== null);
       return `Step ${numberOf(op.step_id)} · ${fields.join("·")} 수정`;

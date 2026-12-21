@@ -53,6 +53,8 @@ export interface StepEditFieldsProps {
     url?: string;
     assertion_value?: string;
     file_name?: string;
+    /** 029 FR-004 — 빈 문자열은 「지움」이다. 보내는 쪽이 `null` 로 바꾼다. */
+    intent?: string;
   }) => void;
 }
 
@@ -94,6 +96,24 @@ export function StepEditFields({
           disabled={!editable}
           maxLength={200}
           onChange={(e) => onChange({ label: e.target.value })}
+        />
+      </label>
+
+      {/*
+        029 FR-004 — **의도.** 이 Step 이 하려는 일. AI 가 녹화하면 채워지고 사람 녹화는
+        비어 있다. 화면이 바뀌어 요소를 다시 찾을 때 근거가 되므로 고칠 수 있어야 한다.
+      */}
+      <label className={ROW_CLASS}>
+        <span className="font-sans text-[12px] leading-none font-normal text-ink-3">
+          의도
+        </span>
+        <Input
+          aria-label="Step 의도"
+          value={step.intent ?? ""}
+          placeholder="이 Step 이 하려는 일 (예: 검색 조건을 초기화한다)"
+          disabled={!editable}
+          maxLength={200}
+          onChange={(e) => onChange({ intent: e.target.value.replace(/[\r\n]+/g, " ") })}
         />
       </label>
 

@@ -845,11 +845,15 @@ class UpdateStepOp(BaseModel):
     두 편집 경로를 하나의 `update_step` 으로 모은 이유가 무너진다.
     """
 
+    intent: str | None = Field(default=None, max_length=200)
+    """Step 의도 (029 FR-004). 세션 편집과 같은 칸 — **`null` 을 명시하면 지운다.**"""
+
     @model_validator(mode="after")
     def _at_least_one_field(self) -> Self:
         # 020 — `clear_mismatch` 는 불리언이라 `None` 검사에 걸리지 않는다. 그것만
         # 담긴 요청도 「고칠 것이 있는」 요청이므로 따로 본다.
-        if self.clear_mismatch:
+        # 029 — `intent: null` 도 「지운다」는 고칠 것이다.
+        if self.clear_mismatch or "intent" in self.model_fields_set:
             return self
         if all(
             getattr(self, f) is None
@@ -1165,6 +1169,10 @@ def _apply_edits(test: Test, edits: list[EditOp]) -> tuple[Test, list[str]]:
                     assertion_value=op.assertion_value,
                     file_name=op.file_name,
                     clear_mismatch=op.clear_mismatch,
+                    intent=op.intent,
+                    clear_intent=(
+                        "intent" in op.model_fields_set and not (op.intent or "").strip()
+                    ),
                 ).steps
             elif isinstance(op, DeleteStepOp):
                 steps = delete_step(steps, 0, op.step_id).steps
@@ -1184,6 +1192,11 @@ def _apply_edits(test: Test, edits: list[EditOp]) -> tuple[Test, list[str]]:
             ) from exc
         except (ValueNotSupportedError, FieldNotSupportedError) as exc:
             raise bad_request(ErrorCode.DEFINITION_INVALID, str(exc)) from exc
+        except ValidationError as exc:
+            # 029 — 의도 형식(줄바꿈·길이). 편집 핵심이 Step 모델과 같은 규칙으로 거절한다.
+            raise bad_request(
+                ErrorCode.DEFINITION_INVALID, "의도는 줄바꿈 없는 한 문장이어야 합니다."
+            ) from exc
         except ReorderMismatchError as exc:
             raise bad_request(
                 ErrorCode.DEFINITION_INVALID,

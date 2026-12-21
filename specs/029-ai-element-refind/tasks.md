@@ -38,15 +38,15 @@ description: "Task list for 029 실패한 자리에서 AI 로 요소 다시 찾�
 
 **Independent Test**: AI 작성으로 녹화 → 정의 YAML 의 요소 Step 마다 `intent`·`target.context` 가 있고, 편집 칸에서 고칠 수 있으며, Playwright 내보내기에 주석만 추가된다.
 
-- [ ] T008 [P] [US3] 요소 맥락 기록 — backend/src/itb/recording/injected/recorder.js `describe()` 결과에 `context`(=`containerLabel(el)` › `nearbyLabel(el)`, 120자 자름, 둘 다 없으면 생략)를 더하고, backend/src/itb/locator/collector.py `build_unverified` 가 `TargetLocator.context` 로 옮긴다 (research R6)
-- [ ] T009 [US3] 의도 필수 대표 테스트 — backend/tests/unit/test_agent_tools.py 에 1건: 요소 도구(`click`)를 `intent` 없이 부르면 `{"error"}` 이고 Step 이 생기지 않으며 실패 계수가 늘지 않는다; `intent` 를 주면 만들어진 Step 에 저장된다 (잡는 결함: 요소 Step 이 의도 없이 저장된다, SC-006)
-- [ ] T010 [US3] backend/src/itb/authoring/tools.py — `BrowserToolbox` 의 click·fill·select·hover·drag·upload 와 요소 지정 시 press·assert_condition 메서드 첫머리에서 `intent` 검증(agent-tools §1 거절문), Step 생성 시 `intent` 저장. 거절은 실패 계수 밖
-- [ ] T011 [US3] 같은 파일 `TOOL_SCHEMAS` 와 `build_tools` 래퍼에 `intent` 인자·설명 추가(필수 여부는 agent-tools §1 표). backend/tests/unit/test_tool_surface.py 의 스키마 대조가 통과하도록 맞춘다
-- [ ] T012 [US3] backend/src/itb/authoring/agent.py `SYSTEM_PROMPT` 에 녹화 중 의도 작성 지침(agent-tools §5 첫 항목)
-- [ ] T013 [P] [US3] 생성기 주석 대표 테스트 + 구현 — backend/tests/unit/test_generator.py 에 1건(의도 있음/없음의 실행 줄이 같고, 줄바꿈이 주석을 탈출하지 않는다), backend/src/itb/generator/playwright_gen.py `generate_body` 에서 Step 코드 앞에 `// 의도: …` (dsl-contract §3)
-- [ ] T014 [US3] 의도 편집 API — backend/src/itb/execution/step_edits.py `update_step` 에 `intent`·`clear_intent` 인자, backend/src/itb/api/routes/steps.py `PatchStepRequest.intent` (명시적 null = 지움). 기존 `update_step` 테스트 파일에 사례 1건
-- [ ] T015 [US3] 프론트 의도 칸 — frontend/src/components/StepEditFields.tsx 에 「의도」 한 줄 입력(200자, 비우면 지움), frontend/src/components/workbench/StepDetail.tsx 에 표시, frontend/src/api/client.ts PATCH 에 `intent`. 정의 편집(EditView) 경로도 같은 컴포넌트를 쓰는지 확인
-- [ ] T016 [US3] vitest 1건 frontend/tests/StepIntentField.test.tsx — 의도를 지우면 PATCH 에 `intent: null` 이 간다 (잡는 결함: 지운 의도가 저장되지 않는다)
+- [X] T008 [P] [US3] 요소 맥락 기록 — backend/src/itb/recording/injected/recorder.js `describe()` 결과에 `context`(=`containerLabel(el)` › `nearbyLabel(el)`, 120자 자름, 둘 다 없으면 생략)를 더하고, backend/src/itb/locator/collector.py `build_unverified` 가 `TargetLocator.context` 로 옮긴다 (research R6)
+- [X] T009 [US3] 의도 필수 대표 테스트 — backend/tests/unit/test_agent_tools.py 에 1건: 요소 도구(`click`)를 `intent` 없이 부르면 `{"error"}` 이고 Step 이 생기지 않으며 실패 계수가 늘지 않는다; `intent` 를 주면 만들어진 Step 에 저장된다 (잡는 결함: 요소 Step 이 의도 없이 저장된다, SC-006)
+- [X] T010 [US3] backend/src/itb/authoring/tools.py — `BrowserToolbox` 의 click·fill·select·hover·drag·upload 와 요소 지정 시 press·assert_condition 메서드 첫머리에서 `intent` 검증(agent-tools §1 거절문), Step 생성 시 `intent` 저장. 거절은 실패 계수 밖
+- [X] T011 [US3] 같은 파일 `TOOL_SCHEMAS` 와 `build_tools` 래퍼에 `intent` 인자·설명 추가(필수 여부는 agent-tools §1 표). backend/tests/unit/test_tool_surface.py 의 스키마 대조가 통과하도록 맞춘다
+- [X] T012 [US3] backend/src/itb/authoring/agent.py `SYSTEM_PROMPT` 에 녹화 중 의도 작성 지침(agent-tools §5 첫 항목)
+- [X] T013 [P] [US3] 생성기 주석 대표 테스트 + 구현 — backend/tests/unit/test_generator.py 에 1건(의도 있음/없음의 실행 줄이 같고, 줄바꿈이 주석을 탈출하지 않는다), backend/src/itb/generator/playwright_gen.py `generate_body` 에서 Step 코드 앞에 `// 의도: …` (dsl-contract §3)
+- [X] T014 [US3] 의도 편집 API — backend/src/itb/execution/step_edits.py `update_step` 에 `intent`·`clear_intent` 인자, backend/src/itb/api/routes/steps.py `PatchStepRequest.intent` (명시적 null = 지움). 기존 `update_step` 테스트 파일에 사례 1건
+- [X] T015 [US3] 프론트 의도 칸 — frontend/src/components/StepEditFields.tsx 에 「의도」 한 줄 입력(200자, 비우면 지움), frontend/src/components/workbench/StepDetail.tsx 에 표시, frontend/src/api/client.ts PATCH 에 `intent`. 정의 편집(EditView) 경로도 같은 컴포넌트를 쓰는지 확인
+- [X] T016 [US3] vitest 1건 frontend/tests/StepIntentField.test.tsx — 의도를 지우면 PATCH 에 `intent: null` 이 간다 (잡는 결함: 지운 의도가 저장되지 않는다)
 
 **Checkpoint**: US3 단독 시연 가능.
 
