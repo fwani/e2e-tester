@@ -103,11 +103,21 @@ STEP_EDIT_MARK = "◀ 고쳐 달라고 요구받은 Step"
 고치기를 주저하거나, 반대로 지워도 되는 것으로 읽는다.
 """
 
+REFIND_MARK = "◀ 다시 찾을 Step"
+"""029 — 다시 찾기의 대상. **고치는 것이 아니라 같은 요소를 다시 지목하는** Step 이다.
+
+026 문구를 쓰면 모델이 「고쳐 달라고 요구받은」 것으로 읽고 이름·값까지 손대려 한다.
+"""
+
+REFIND_FAILURE_CHARS = 300
+"""실패 사유 상한. 사유는 스크러버를 지난 문장이지만 길면 맥락을 먹는다."""
+
 
 def marked_steps(
     *,
     rerecord_ids: list[str] | None,
     step_edit_id: str | None,
+    refind_id: str | None = None,
 ) -> tuple[list[str], str]:
     """세션이 지금 표시할 Step id 와 그 표시 문구를 고른다.
 
@@ -116,9 +126,37 @@ def marked_steps(
     """
     if rerecord_ids is not None:
         return list(rerecord_ids), RANGE_MARK
+    if refind_id is not None:
+        return [refind_id], REFIND_MARK
     if step_edit_id is not None:
         return [step_edit_id], STEP_EDIT_MARK
     return [], RANGE_MARK
+
+
+def build_refind_brief(
+    step: Step,
+    old_target: TargetLocator | None,
+    failure_code: str | None,
+    failure_message: str | None,
+) -> str:
+    """다시 찾기 대상에 대해 AI 가 알아야 할 것 (029 FR-015 · agent-tools §4).
+
+    **값은 싣지 않는다** (FR-028). 의도·요소 맥락·옛 대상 묘사·실패 사유만 적는다 — 무엇을
+    다시 찾을지에 값은 필요 없다. 실패 사유(`failure_message`)는 호출자가 스크러버를 지나게
+    한 문장이어야 한다. 여기서는 길이만 자른다.
+    """
+    lines = ["[다시 찾기]", f"  대상: {step.id}  {step.label}  {step.type.value}"]
+    if step.intent:
+        lines.append(f"  의도: {step.intent}")
+    else:
+        lines.append("  의도: (기록 없음 — 표시 이름과 옛 대상으로 판단하세요)")
+    if old_target is not None and old_target.context:
+        lines.append(f"  요소 맥락: {old_target.context}")
+    lines.append(f"  옛 대상: {_describe_target(old_target) or '(묘사 없음)'}")
+    if failure_code or failure_message:
+        reason = " ".join((failure_message or "").split())[:REFIND_FAILURE_CHARS]
+        lines.append(f"  실패: {' — '.join(p for p in (failure_code, reason) if p)}")
+    return "\n".join(lines)
 
 _VARIABLE_REFERENCE = re.compile(r"^\s*\{\{[^{}]+\}\}\s*$")
 """값 **전체**가 변수 참조 하나인 경우만 참조로 본다.
@@ -443,3 +481,6 @@ def _shorten_plan(
         out.append(PLAN_OMITTED.format(done=folded))
     out.extend(body)
     return "\n".join(out).strip()
+
+describe_target = _describe_target
+"""대상을 사람이 읽는 한 줄로 (029 — 다시 찾기 비교·이력이 같은 말을 쓴다)."""

@@ -207,3 +207,18 @@ def test_the_hint_does_not_promise_the_chosen_step_after_settling() -> None:
     tx = open_edit(steps, "step-03")
     tx.close()
     assert "step-03" not in hint_for(step_edit=tx)
+
+
+def test_refind_scope_is_the_target_alone() -> None:
+    """잡는 결함: 다시 찾기 세션이 026 처럼 「이번에 만든 Step」까지 고칠 수 있게 열린다.
+
+    029 FR-014 · research R2 — 같은 트랜잭션이되 권한은 대상 하나다.
+    """
+    steps = steps_of(5)
+    tx = open_edit(steps, "step-03")
+    tx.target_only = True
+    made = [*steps, ClickStep(id="step-06", label="새 Step", target=target("n"))]
+
+    assert in_scope("step-03", made, step_edit=tx) is True
+    assert in_scope("step-06", made, step_edit=tx) is False
+    assert in_scope("step-02", made, step_edit=tx) is False

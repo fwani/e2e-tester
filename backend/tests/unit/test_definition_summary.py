@@ -523,3 +523,26 @@ def test_step_edit_session_marks_its_target_with_the_step_edit_words() -> None:
     ids, mark = summary.marked_steps(rerecord_ids=None, step_edit_id="step-03")
     assert ids == ["step-03"]
     assert mark == summary.STEP_EDIT_MARK
+
+
+def test_refind_brief_never_carries_the_step_value() -> None:
+    """잡는 결함: 다시 찾기 맥락에 입력 값이 실려 모델·로그로 샌다 (029 FR-028·SC-008).
+
+    값 대신 의도·요소 맥락·옛 대상·실패 사유만 실린다.
+    """
+    secret = "s3cr3t-사번-990101"
+    old = TargetLocator(
+        role="textbox",
+        accessible_name="사번",
+        context="인사 정보 › 사번",
+        css=Candidate(value="#emp", status=CandidateStatus.VERIFIED),
+    )
+    step = FillStep(
+        id="step-02", label="사번 입력", intent="사번을 넣는다", target=old, value=secret
+    )
+
+    brief = summary.build_refind_brief(step, old, "ELEMENT_NOT_READY", "요소를 찾지 못했습니다")
+
+    assert secret not in brief
+    assert "사번을 넣는다" in brief and "인사 정보 › 사번" in brief
+    assert "ELEMENT_NOT_READY" in brief

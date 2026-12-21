@@ -35,6 +35,14 @@ CONSOLE_NAME = "console.log"
 NETWORK_NAME = "network.log"
 
 STEP_SHOTS_DIR = "steps"
+
+LAST_PASS_DIR = "last-pass"  # noqa: S105 - 디렉터리 이름이다 (pass = 통과)
+"""Step 별 **마지막으로 통과했을 때의 화면** (029 research R5).
+
+`steps/` 는 실행 시작 때 지워지고 순번으로 이름 붙는다. 그래서 실패한 실행에서는 앞선 성공
+화면을 찾을 수 없다. 다시 찾기 비교 화면의 「옛 화면」이 이것이다 — Step id 가 키이므로 편집으로
+순번이 바뀌어도 따라가고, 시작 때 지우지 않는다.
+"""
 """Step 별 화면이 쌓이는 하위 디렉터리 (011 FR-389). `.runs/<테스트ID>/steps/<index>.png`.
 
 **보관 정책을 새로 만들지 않았다.** `.runs/<테스트ID>/` 는 이미 테스트당 하나이고
@@ -244,6 +252,27 @@ def clear_step_screenshots(run_dir: pathlib.Path) -> str | None:
         shutil.rmtree(shots)
     except OSError as exc:
         return f"이전 실행의 Step 화면을 지우지 못했습니다: {exc}"
+    return None
+
+
+def keep_last_pass(run_dir: pathlib.Path, index: int, step_id: str) -> str | None:
+    """통과한 Step 의 화면을 `last-pass/<step_id>.png` 로 복사한다 (029 research R5).
+
+    `steps/<index>.png` 를 **복사**한다 — 다시 찍지 않는다. 그 화면은 이미 민감 값 검사를
+    지났고, 다시 찍으면 Step 시간과 화면이 어긋난다. 원본이 없으면(검사에서 걸렀거나 찍지
+    못함) 아무것도 하지 않는다 — 옛 화면이 남아 있는 편이 비어 있는 것보다 낫다.
+
+    실패해도 실행을 막지 않는다 (011 FR-398 과 같은 판단). 사유를 돌려준다.
+    """
+    source = run_dir / STEP_SHOTS_DIR / step_shot_name(index)
+    if not source.is_file():
+        return None
+    target = run_dir / LAST_PASS_DIR / f"{step_id}.png"
+    try:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, target)
+    except OSError as exc:
+        return f"마지막 통과 화면을 남기지 못했습니다: {exc}"
     return None
 
 

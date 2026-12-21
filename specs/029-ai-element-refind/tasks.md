@@ -58,14 +58,14 @@ description: "Task list for 029 실패한 자리에서 AI 로 요소 다시 찾�
 
 ### 백엔드 기반
 
-- [ ] T017 [P] [US1] 마지막 통과 화면 — backend/tests/unit/test_artifacts.py(없으면 신설)에 1건(실행 시작 정리 뒤에도 `last-pass/<step_id>.png` 가 남는다), backend/src/itb/execution/artifacts.py 에 `keep_last_pass(run_dir, step_id, src)` 추가, backend/src/itb/execution/runner.py 실행 종료 시 통과 Step 마다 호출 (research R5)
-- [ ] T018 [P] [US1] 검증 Step 다시 집기 — backend/tests/unit/test_repick.py(기존 파일 확인 후 추가)에 1건(검증 Step 대상 교체 후 조건·기댓값·label·intent 불변, SC-005), backend/src/itb/recording/repick.py 에 `RepickSlot.ASSERTION_TARGET`(값 `assertion.target`) 분기 추가 — `apply_repick` 한 함수가 처리
-- [ ] T019 [US1] 트랜잭션 범위 — backend/src/itb/authoring/step_edit.py `StepEditTransaction` 에 `scope: EditScope = STEP_EDIT`, `REFIND` 면 `owns(id)` 는 대상만 참. backend/tests/unit/test_step_edit_scope.py 에 REFIND 사례 1건
-- [ ] T020 [US1] backend/src/itb/authoring/summary.py 에 `REFIND_MARK = "◀ 다시 찾을 Step"` 과 대상 줄 아래 의도·요소 맥락·옛 대상 묘사·실패(스크러버 거친 문장) 추가 (agent-tools §4). backend/tests/unit/test_definition_summary.py 에 민감 값 사례 1건(값이 맥락에 나타나지 않는다, SC-008)
-- [ ] T021 [US1] backend/src/itb/authoring/refind.py 신설 — `RefindProposal`(data-model §3), 대상 Step 에서 실패 slot 결정, 제안 만들기(`usable_candidate_count() >= 1` 검사), 수락 시 적용(`apply_repick`)·이력 항목 생성. 언어모델을 가져오지 않는다
-- [ ] T022 [US1] `refind_target` 대표 테스트 — backend/tests/unit/test_agent_tools.py 에 2건: ① 후보 0개면 거절하고 제안 없음 ② refind 모드에서 `click` 이 거절되고 정의가 바뀌지 않는다 (잡는 결함: 다른 Step·Step 생성으로 범위를 벗어난다, FR-014·FR-017)
-- [ ] T023 [US1] backend/src/itb/authoring/tools.py — `refind_target(element_ref, reason)` 메서드·`TOOL_SCHEMAS`·`build_tools` 래퍼, refind 모드의 도구 집합 제한과 거절문(agent-tools §2·§3, 탭 불일치 거절 포함), 다른 모드의 `refind_target` 거절. backend/tests/unit/test_tool_surface.py 의 도구 분류에 새 도구 반영
-- [ ] T024 [US1] backend/src/itb/authoring/agent.py `SYSTEM_PROMPT` 다시 찾기 지침(agent-tools §5 둘째 항목)
+- [X] T017 [P] [US1] 마지막 통과 화면 — backend/tests/unit/test_artifacts.py(없으면 신설)에 1건(실행 시작 정리 뒤에도 `last-pass/<step_id>.png` 가 남는다), backend/src/itb/execution/artifacts.py 에 `keep_last_pass(run_dir, step_id, src)` 추가, backend/src/itb/execution/runner.py 실행 종료 시 통과 Step 마다 호출 (research R5)
+- [X] T018 [P] [US1] 검증 Step 다시 집기 — backend/tests/unit/test_repick.py(기존 파일 확인 후 추가)에 1건(검증 Step 대상 교체 후 조건·기댓값·label·intent 불변, SC-005), backend/src/itb/recording/repick.py 에 `RepickSlot.ASSERTION_TARGET`(값 `assertion.target`) 분기 추가 — `apply_repick` 한 함수가 처리
+- [X] T019 [US1] 트랜잭션 범위 — backend/src/itb/authoring/step_edit.py `StepEditTransaction` 에 `scope: EditScope = STEP_EDIT`, `REFIND` 면 `owns(id)` 는 대상만 참. backend/tests/unit/test_step_edit_scope.py 에 REFIND 사례 1건
+- [X] T020 [US1] backend/src/itb/authoring/summary.py 에 `REFIND_MARK = "◀ 다시 찾을 Step"` 과 대상 줄 아래 의도·요소 맥락·옛 대상 묘사·실패(스크러버 거친 문장) 추가 (agent-tools §4). backend/tests/unit/test_definition_summary.py 에 민감 값 사례 1건(값이 맥락에 나타나지 않는다, SC-008)
+- [X] T021 [US1] backend/src/itb/authoring/refind.py 신설 — `RefindProposal`(data-model §3), 대상 Step 에서 실패 slot 결정, 제안 만들기(`usable_candidate_count() >= 1` 검사), 수락 시 적용(`apply_repick`)·이력 항목 생성. 언어모델을 가져오지 않는다
+- [X] T022 [US1] `refind_target` 대표 테스트 — backend/tests/unit/test_agent_tools.py 에 2건: ① 후보 0개면 거절하고 제안 없음 ② refind 모드에서 `click` 이 거절되고 정의가 바뀌지 않는다 (잡는 결함: 다른 Step·Step 생성으로 범위를 벗어난다, FR-014·FR-017)
+- [X] T023 [US1] backend/src/itb/authoring/tools.py — `refind_target(element_ref, reason)` 메서드·`TOOL_SCHEMAS`·`build_tools` 래퍼, refind 모드의 도구 집합 제한과 거절문(agent-tools §2·§3, 탭 불일치 거절 포함), 다른 모드의 `refind_target` 거절. backend/tests/unit/test_tool_surface.py 의 도구 분류에 새 도구 반영
+- [X] T024 [US1] backend/src/itb/authoring/agent.py `SYSTEM_PROMPT` 다시 찾기 지침(agent-tools §5 둘째 항목)
 
 ### 세션·API
 

@@ -27,6 +27,13 @@ class RepickSlot(StrEnum):
 
     TARGET = "target"
     DROP_TARGET = "drop_target"
+    ASSERTION_TARGET = "assertion.target"
+    """검증 Step 이 보는 요소 (029 FR-010·SC-005).
+
+    검증의 대상은 Step 이 아니라 조건(`Assertion`) 안에 있다. 조건의 **다른 칸은 건드리지
+    않는다** — 다시 찾기가 바꾸는 것은 「어느 요소를 보는가」뿐이고, 기댓값·비교 방식을
+    바꾸면 테스트가 확인하던 사실이 바뀐다.
+    """
 
 
 @dataclass(frozen=True, slots=True)
@@ -102,6 +109,18 @@ def apply_repick(
     놓는 위치(`drop_target`)는 문서를 옮기지 않는다 — 한 Step 은 문서 하나에서 실행되고,
     끄는 대상과 놓는 위치가 서로 다른 프레임에 있는 끌어다 놓기는 지원하지 않는다.
     """
+    if slot is RepickSlot.ASSERTION_TARGET:
+        assertion = getattr(step, "assertion", None)
+        if assertion is None or assertion.target is None:
+            kind = getattr(step, "type", type(step).__name__)
+            msg = f"{kind} Step 은 요소를 보지 않아 다시 집을 대상이 없습니다."
+            raise ValueError(msg)
+        return step.model_copy(  # type: ignore[attr-defined]
+            update={
+                "assertion": assertion.model_copy(update={"target": target}),
+                "frame_url": frame_url,
+            }
+        )
     if not hasattr(step, slot.value):
         kind = getattr(step, "type", type(step).__name__)
         msg = f"{kind} Step 에는 '{slot.value}' 대상이 없어 다시 집을 수 없습니다."

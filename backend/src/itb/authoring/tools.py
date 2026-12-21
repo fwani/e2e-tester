@@ -33,6 +33,13 @@ from enum import StrEnum
 from typing import Any
 
 from itb.authoring.journal import UNNAMED_TARGET, TurnJournal
+from itb.authoring.refind import (
+    REFIND_TOOL_REFUSAL,
+    REFIND_TOOLS,
+    RefindProposal,
+    RefindRefused,
+    make_proposal,
+)
 from itb.domain.assertion import (
     MAX_OBSERVED_CHARS,
     Assertion,
@@ -702,6 +709,19 @@ class BrowserToolbox:
     턴의 경계를 아는 것이 루프를 소유한 쪽이기 때문이다.
     """
     author: Author = Author.AI
+
+    refind_source: Callable[[], tuple[Step, Any] | None] | None = None
+    """다시 찾기 대상 Step 과 그 자리 (029). 없으면 이 세션은 다시 찾기가 아니다.
+
+    **값이 아니라 함수다** — 거절 뒤 세션이 대상을 놓으면(버리기) 다음 호출은 그것을 봐야 한다.
+    """
+
+    on_refind_proposal: Callable[[RefindProposal, Any], Awaitable[None]] | None = None
+    """AI 가 만든 제안과 그 순간의 페이지를 세션에 넘기는 통로 (029 FR-019).
+
+    정의는 바꾸지 않는다 — 세션이 제안을 보관하고 화면에 보낸다. 페이지를 함께 넘기는 것은
+    지목 시점 화면을 세션이 찍기 위해서다(민감 값 검사를 지나는 자리가 세션에 있다).
+    """
 
     refs: dict[str, ObservedElement] = field(default_factory=dict)
     _ref_seq: int = 0
@@ -1690,6 +1710,73 @@ class BrowserToolbox:
             ),
         }
 
+    async def refind_target(self, element_ref: str, reason: str = "") -> dict[str, Any]:
+        """다시 찾기 대상 Step 의 요소를 지금 화면에서 지목한다 (029 agent-tools §2).
+
+        **정의를 바꾸지 않는다.** 제안을 만들어 세션에 넘길 뿐이고, 수락은 사람이 한다
+        (원칙 IV · PRD §15). 대상 Step 은 세션이 정한다 — 인자로 받지 않으므로 다른 Step 을
+        바꿀 길이 없다 (FR-014).
+
+        후보 수집은 녹화와 **같은 경로**(`collect_by_selector`)다 (FR-016).
+        """
+        source = self.refind_source() if self.refind_source is not None else None
+        if source is None:
+            return {"error": "다시 찾기 중이 아닙니다. 이 도구는 다시 찾기 세션에서만 씁니다."}
+        if not self.limits.record_call():
+            return dict(STOP_NOTICE)
+        step, slot = source
+
+        observed = self.refs.get(element_ref)
+        if observed is None:
+            self.journal.note("다시 찾기", "실패: 낡은 요소 참조를 썼다")
+            return {
+                "error": (
+                    f"요소 참조를 찾을 수 없습니다: {element_ref}. "
+                    "observe_page 를 먼저 불러 참조를 받으세요."
+                )
+            }
+        tab = self._tab_of_ref(element_ref)
+        if tab != step.tab:
+            # 029 경계 사례 — Step 이 기록된 탭에서 찾는다. 다른 탭의 요소로 바꾸면 재실행이
+            # 그 탭을 열지 않은 채 요소를 찾는다.
+            return {
+                "error": (
+                    f"이 Step 은 탭 {step.tab} 에서 기록됐습니다. 같은 탭의 요소를 고르세요 — "
+                    "다른 탭으로 옮기는 것은 다시 찾기가 아닙니다."
+                )
+            }
+        if not observed.unique:
+            return {
+                "error": (
+                    f"이 요소를 가리키는 경로가 화면에서 유일하지 않습니다: "
+                    f"{observed.name or element_ref}. 고를 수 없으면 report_blocked 로 알리세요."
+                )
+            }
+        try:
+            page = self._tab(tab).page
+        except TabNotFoundError as exc:
+            return {"error": str(exc)}
+
+        await self._announce(f"{step.id} 의 요소를 다시 찾는 중")
+        target = await collect_by_selector(page, observed.css, self.test_id_attribute)
+        if target is None:
+            return {
+                "error": (
+                    f"요소를 찾지 못했습니다: {observed.name or element_ref}. "
+                    "화면이 바뀌었을 수 있습니다. observe_page 로 다시 확인하세요."
+                )
+            }
+        try:
+            proposal = make_proposal(step, slot, target, None, reason)
+        except RefindRefused as exc:
+            self.journal.note("다시 찾기", "거절됨: 확보된 후보가 없다")
+            return {"error": str(exc)}
+
+        if self.on_refind_proposal is not None:
+            await self.on_refind_proposal(proposal, page)
+        self.journal.note("다시 찾기", "제안함", target=proposal.new_description)
+        return {"proposed": True, "description": proposal.new_description}
+
     async def _announce(self, text: str) -> None:
         """지금 무엇을 하는 중인지 알린다 (FR-060 · 2026-09-11 사용자 요청).
 
@@ -1970,12 +2057,36 @@ class BrowserToolbox:
 
 # ─── SDK 도구 정의 ──────────────────────────────────────────────────────────
 
+async def _refused_in_refind(*_args: object, **_kwargs: object) -> dict[str, Any]:
+    return {"error": REFIND_TOOL_REFUSAL}
+
+
+class RefindToolbox(BrowserToolbox):
+    """다시 찾기 세션의 도구 상자 (029 agent-tools §3).
+
+    **도구 표면은 그대로다** — `TOOL_NAMES` 는 계약이고 세션마다 달라지지 않는다(025 가 세운
+    규칙). 대신 허용 밖 도구가 **거절문을 돌려준다.** 표면에서 빼면 모델은 왜 없는지 모르고,
+    거절문은 무엇을 할 수 있는지와 흐름이 바뀌었을 때의 출구를 말한다.
+
+    도구마다 거절 검사를 넣지 않고 하위 클래스에서 덮는다 — 두 드라이버가 모두
+    `BrowserToolbox` 메서드를 부르므로 한 자리에서 막힌다. 거절은 예산·실패 계수를 쓰지 않는다.
+    """
+
+
+
+
 READ_ONLY_TOOLS: tuple[str, ...] = (
     "list_tabs",
     "observe_page",
     "find_by_text",
+    "refind_target",
 )
-"""화면을 읽기만 하는 도구. 조작하지 않으므로 Step 을 만들지 않는다."""
+"""화면을 읽기만 하는 도구. 조작하지 않으므로 Step 을 만들지 않는다.
+
+029 가 `refind_target` 을 더했다. **정의를 바꾸지 않는다** — 화면에서 요소를 지목해 제안을
+만들 뿐이고, Step 을 바꾸는 것은 사람의 수락이다(원칙 IV). 그래서 고치는 도구가 아니다:
+고치는 도구의 불변식(세션 권한 `in_scope`, 실행 중 즉시 반영)이 이것에 해당하지 않는다.
+"""
 
 CONTROL_TOOLS: tuple[str, ...] = ("report_blocked", "mark_item")
 """루프의 흐름을 바꾸는 도구. Step 을 만들지 않고 **에이전트를 멈춘다** (FR-069).
@@ -2035,6 +2146,11 @@ TOOL_NAMES: tuple[str, ...] = (
 검사(`test_tool_surface.py`)가 네 분류의 합집합이 이 목록과 같고 교집합이 없음을
 고정한다. 분류에서 빠진 도구도, 두 분류에 든 도구도 생기지 않는다.
 """
+
+# 029 — 다시 찾기 세션에서 허용 밖 도구를 덮는다. 목록을 따로 적지 않고 표면에서 뺀다 —
+# 새 도구가 생기면 자동으로 거절 쪽에 든다(허용은 명시적으로만 넓어진다).
+for _name in sorted(set(TOOL_NAMES) - REFIND_TOOLS):
+    setattr(RefindToolbox, _name, _refused_in_refind)
 
 STEP_PRODUCING_TOOLS: tuple[str, ...] = (
     "click",
@@ -2255,6 +2371,16 @@ def build_tools(toolbox: BrowserToolbox) -> list[Any]:
         return await toolbox.repick_target(step_id, element_ref, slot)
 
     @beta_async_tool
+    async def refind_target(element_ref: str, reason: str) -> dict[str, Any]:
+        """다시 찾기 대상 Step 의 요소를 지금 화면에서 지목한다. 다시 찾기 세션에서만 쓴다.
+
+        정의는 바뀌지 않고 사람에게 제안으로 보인다. `reason` 에는 이 요소를 고른 근거 —
+        의도·요소 맥락과 어떻게 맞는지 — 를 적는다. 같은 일을 하는 요소가 없거나 흐름이
+        바뀐 것 같으면 고르지 말고 report_blocked 로 알린다.
+        """
+        return await toolbox.refind_target(element_ref, reason)
+
+    @beta_async_tool
     async def report_blocked(
         reason: str, question: str = "", kind: str = "needs_input"
     ) -> dict[str, Any]:
@@ -2296,6 +2422,7 @@ def build_tools(toolbox: BrowserToolbox) -> list[Any]:
         delete_step,
         move_step,
         repick_target,
+        refind_target,
         report_blocked,
     ]
 
@@ -2468,6 +2595,23 @@ TOOL_SCHEMAS: dict[str, tuple[str, dict[str, Any]]] = {
                 },
             },
             "required": ["kind"],
+        },
+    ),
+    "refind_target": (
+        "다시 찾기 대상 Step 의 요소를 지금 화면에서 지목한다. 정의는 바뀌지 않고 사람에게 "
+        "제안으로 보인다. 같은 일을 하는 요소가 없거나 흐름이 바뀐 것 같으면 report_blocked "
+        "로 이유를 말한다. 다시 찾기 세션에서만 쓴다.",
+        {
+            "type": "object",
+            "properties": {
+                "element_ref": _REF,
+                "reason": {
+                    "type": "string",
+                    "maxLength": 300,
+                    "description": "이 요소를 고른 근거 — 의도·요소 맥락과 어떻게 맞는지",
+                },
+            },
+            "required": ["element_ref", "reason"],
         },
     ),
     "close_tab": (
