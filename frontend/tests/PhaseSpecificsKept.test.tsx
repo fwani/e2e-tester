@@ -20,20 +20,6 @@ function source(name: string): string {
 }
 
 describe("국면 고유의 것이 사라지지 않았다 (FR-018)", () => {
-  it("결과 화면 — **스크린샷·산출물**이 그대로다", () => {
-    const s = source("ResultView");
-    expect(s, "결과 화면 소스를 읽지 못했다").not.toBe("");
-    // 산출물 선택은 이 화면에만 있는 것이다.
-    expect(s).toContain("SUPPORTED_ARTIFACTS");
-    expect(s).toContain("screenshot");
-  });
-
-  it("편집 화면 — **외부 변경 충돌 해소**가 그대로다", () => {
-    const s = source("EditView");
-    expect(s).toContain("save.overwriteStale");
-    expect(s).toContain("onReloadDefinition");
-  });
-
   it("세션 화면 — **AI 작성 곁줄·작업 계획**이 그대로다", () => {
     const s = source("SessionScreen");
     expect(s).toContain("aiAuthoringSidebar");

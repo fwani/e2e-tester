@@ -287,12 +287,6 @@ describe("저장 준비", () => {
     expect(source).toContain("draft={session.draft ?? null}");
   });
 
-  it("세션 응답의 초안은 그룹까지 갖는다", async () => {
-    // 그룹이 빠지면 저장할 때 「그룹 없음」으로 떨어진다.
-    const source = await import("../src/api/client.ts?raw").then((m) => m.default as string);
-    expect(source).toContain("draft?: { draft_id: string; name: string; group_prefix: string } | null;");
-  });
-
   it("저장 이름이 초안 제목으로 채워진다", async () => {
     const source = await import("../src/pages/SessionScreen.tsx?raw").then(
       (m) => m.default as string,

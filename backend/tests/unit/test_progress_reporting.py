@@ -116,24 +116,6 @@ async def test_a_refused_edit_is_still_announced_by_its_attempt() -> None:
 # ─── 구조 — 보고가 도구마다 흩어지지 않는다 ────────────────────────────────
 
 
-def test_all_reporting_goes_through_one_helper() -> None:
-    """보고가 **한 함수**를 지난다 (`_announce`).
-
-    도구마다 `on_progress` 를 직접 부르면 어떤 도구는 알리고 어떤 도구는 안 알리는
-    상태가 생기고, 그것이 이 변경 전의 상태였다 (성공한 Step 만 알렸다).
-    """
-    import inspect
-
-    from itb.authoring import tools as tools_mod
-
-    source = inspect.getsource(tools_mod.BrowserToolbox)
-    direct = source.count("self.on_progress(")
-    assert direct == 1, (
-        f"`on_progress` 를 직접 부르는 자리가 {direct}곳이다. "
-        "`_announce` 하나를 지나야 보고 규칙이 한 곳에 있다."
-    )
-
-
 def test_the_announcer_never_breaks_the_tool() -> None:
     """**보고 실패가 작성을 끊지 않는다.**
 

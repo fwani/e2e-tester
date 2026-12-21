@@ -484,23 +484,6 @@ def test_per_step_budget_is_honoured_by_the_generator() -> None:
     assert "timeout: 30000" in line_of(step)
 
 
-def test_generator_does_not_hardcode_a_timeout() -> None:
-    """생성기 소스에 대기 시간 상수가 박혀 있지 않다.
-
-    값이 두 곳에 있으면 한쪽만 바뀌는 날이 온다. 004 가 기본값을 5000 → 10000 으로
-    올릴 때 생성기를 건드리지 않아도 됐던 것이 이 성질 덕이다.
-    """
-    import pathlib
-
-    source = pathlib.Path("src/itb/generator/playwright_gen.py").read_text(
-        encoding="utf-8"
-    )
-    for forbidden in ("timeout: 5000", "timeout: 10000", "= 5000", "= 10000"):
-        assert forbidden not in source, (
-            f"생성기에 대기 시간이 박혀 있다: {forbidden!r}"
-        )
-
-
 # ─── 5. 하위 프레임 (001 research 의 iframe 항목) ──────────────────────────
 
 

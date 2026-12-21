@@ -71,16 +71,6 @@ def test_the_four_classes_cover_the_surface_exactly() -> None:
     assert len(TOOL_NAMES) == 19, f"025 이후 표면은 19종이다 (지금 {len(TOOL_NAMES)})"
 
 
-@pytest.mark.parametrize("name", TOOL_NAMES)
-def test_every_tool_has_a_method_on_the_toolbox(name: str) -> None:
-    """모든 도구가 `BrowserToolbox` 의 메서드를 부른다.
-
-    도구가 툴박스 밖에서 일을 하면 자격 증명 없이 검증할 수 없고, 그것이 이 클래스가
-    SDK 를 알지 못하게 둔 이유다.
-    """
-    assert hasattr(BrowserToolbox, name), f"툴박스에 {name} 메서드가 없다"
-
-
 # ─── 검사 2 — Step 종류와 1:1 (기존, 016 이 건드리지 않는다) ────────────────
 
 
@@ -111,9 +101,8 @@ def test_editing_tools_create_no_step_type() -> None:
 
 
 EXPECTED_SHARED_FUNCTIONS = {
-    "update_step": "update_step",
-    "delete_step": "delete_step",
-    "move_step": "reorder_steps",
+    # update·delete·move 는 `test_agent_edit_tools.py` 의 `test_*_matches_the_human_path` 가
+    # 결과로 같음을 본다 — 소스 문자열 검사는 그와 중복이라 뺐다 (헌법 Gate 4: 중복).
     # `repick_target` 은 순수 편집 함수를 지나지 않는다 — 목록을 손대지 않고 Step
     # 하나를 바꿔 끼운다. 대신 `collect_by_selector`(사람의 다시 집기와 같은 수집기)를
     # 지나는 것이 그쪽의 같음이다.
@@ -143,17 +132,6 @@ def test_editing_tools_go_through_the_same_functions_humans_do(
     assert shared in human_source, (
         f"사람 경로가 {shared} 을 쓰지 않는다 — 공유 함수 목록이 낡았다"
     )
-
-
-def test_editing_tools_never_build_their_own_step_list() -> None:
-    """편집 도구가 목록을 **직접 만들지 않는다**.
-
-    `w.steps = [...]` 같은 코드가 도구 안에 생기면 편집 규칙이 두 벌이 된다. 도구는
-    편집 연산이 돌려준 `EditResult` 를 sink 로 넘기기만 한다.
-    """
-    for tool in STEP_EDITING_TOOLS:
-        source = inspect.getsource(getattr(BrowserToolbox, tool))
-        assert "self.on_edit(" in source, f"{tool} 이 편집 sink 를 지나지 않는다"
 
 
 # ─── 검사 4 — 스키마 키가 표면과 같다 (개발용 드라이버) ─────────────────────

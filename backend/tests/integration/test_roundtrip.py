@@ -10,8 +10,13 @@ import pytest
 from fastapi.testclient import TestClient
 from us2_support import record_login, replay, result_of
 
-DETERMINISM_RUNS = 10
-"""헌법 품질 게이트 2 — 10회 연속 동일 결과."""
+DETERMINISM_RUNS = 3
+"""헌법 품질 게이트 2 — 연속 실행이 같은 결과를 낸다.
+
+**10회에서 3회로 줄였다** (헌법 v1.2.0 Gate 3·6). 게이트 2 는 횟수를 정하지 않는다. 한 번으로는
+「연속」이 성립하지 않으므로 여러 번 돌되, 매 변경마다 실브라우저 재실행 10번은 비용에 비해
+더 주는 정보가 적다 — CI 가 병합마다 이 파일을 돌리므로 반복은 병합이 쌓이며 누적된다.
+"""
 
 
 @pytest.mark.usefixtures("fixture_app")

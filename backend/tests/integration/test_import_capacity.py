@@ -12,6 +12,9 @@
 
 from __future__ import annotations
 
+import re
+
+import yaml
 from excel_support import make_test, preview, repo_of, row
 from fastapi.testclient import TestClient
 
@@ -24,12 +27,29 @@ def fill_group(client: TestClient, count: int, prefix: str = "USER") -> None:
     """그 **그룹에** 테스트를 count 개 심어 남은 번호를 줄인다.
 
     다른 그룹을 채우는 것은 아무 영향이 없다 — 번호는 그룹마다 센다.
+
+    **한 번만 직렬화한다.** 999개 가까이를 `write_test` 로 쓰면 YAML 직렬화가 건당 약 10ms 라
+    테스트마다 10초 넘게 걸렸다. 내용은 id·이름만 다르므로 첫 파일의 텍스트에서 그 두 줄만
+    바꿔 쓴다 — 저장 형식은 제품이 쓴 그대로다.
     """
     if prefix != "TC":
         client.post("/api/groups", json={"prefix": prefix, "name": f"{prefix} 그룹"})
     repo = repo_of(client)
-    for i in range(1, count + 1):
-        repo.write_test(make_test(f"{prefix}-{i:03d}", f"기존 {i}"))
+    if count < 1:
+        return
+    first = repo.write_test(make_test(f"{prefix}-001", "기존 1"))
+    template = first.read_text(encoding="utf-8")
+    for i in range(2, count + 1):
+        test = make_test(f"{prefix}-{i:03d}", f"기존 {i}")
+        text = re.sub(r"^id: .*$", f"id: {test.id}", template, count=1, flags=re.M)
+        text = re.sub(
+            r"^name: .*$",
+            yaml.safe_dump({"name": test.name}, allow_unicode=True).rstrip("\n"),
+            text,
+            count=1,
+            flags=re.M,
+        )
+        repo.test_path(test).write_text(text, encoding="utf-8")
 
 
 class CapacityTests:
@@ -59,9 +79,7 @@ class CapacityTests:
         fill_group(project_client, MAX_TEST_NUMBER - 2)
         before = project_client.get("/api/groups").json()["groups"]
         plan = preview(project_client, {"회원": [row(None, f"새 {i}") for i in range(5)]})
-        project_client.post(
-            COMMIT, json={"plan_id": plan["plan_id"], "prefixes": {"회원": "USER"}}
-        )
+        project_client.post(COMMIT, json={"plan_id": plan["plan_id"], "prefixes": {"회원": "USER"}})
 
         assert project_client.get("/api/drafts").json()["count"] == 0
         assert project_client.get("/api/groups").json()["groups"] == before

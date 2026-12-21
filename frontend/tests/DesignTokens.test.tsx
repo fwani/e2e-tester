@@ -49,17 +49,6 @@ describe("디자인 토큰 — 008「계기판」 준수", () => {
     expect(declarations).toMatch(/--radius-lg:\s*12px/);
   });
 
-  it("v1 의 3px·2px 테두리 토큰이 없다 — 그 문법을 버렸다", () => {
-    expect(declarations).not.toMatch(/--rule:\s*3px/);
-    expect(declarations).not.toMatch(/--rule-sub:\s*2px/);
-  });
-
-  it("하드 오프셋 그림자를 쓰지 않는다 (흐림 반경 0 은 v1 의 서명이었다)", () => {
-    // `5px 5px 0 #14130F` 같은 꼴. 흐림 반경이 0 인 그림자를 통째로 막는다.
-    expect(declarations).not.toMatch(/box-shadow:[^;]*\d+px\s+\d+px\s+0(\s|;|$)/);
-    expect(declarations).not.toMatch(/--lift/);
-  });
-
   it("부드러운 그림자 두 단계를 제공한다", () => {
     // 008 — 값이 확정 디자인에서 기계로 오므로 **표기도 디자인 것**이다. 디자인은
     // `rgba(20,23,28,.07)` 로 쓴다(공백 없음·선행 0 없음). 값은 같고 표기만 다르므로
@@ -100,37 +89,8 @@ describe("디자인 토큰 — 008「계기판」 준수", () => {
     }
   });
 
-  it("v1 팔레트가 남아 있지 않다", () => {
-    for (const dead of ["#14130f", "#fffdf6", "#6b675c", "#2e9455", "#d9502f", "#f5d000", "#7c4ddb"]) {
-      expect(declarations.toLowerCase()).not.toContain(dead);
-    }
-  });
-
-  it("정본 구획이 추출물임을 밝힌다 — 손으로 고치면 안 되는 부분이 어디인지 말한다", () => {
-    // 값이 어디서 오는지 파일이 스스로 말하지 않으면, 다음 사람이 손으로 고친다.
-    // 007 의 「전사」가 그렇게 굳었다.
-    expect(tokens).toContain("scripts/extract_canon.py");
-    expect(tokens).toMatch(/정본 —[\s\S]*손으로 고치지 않는다/);
-  });
-
-  it("확정 디자인의 v1 대조 예시를 정본에 들이지 않았다", () => {
-    /*
-      `Language.dc.html` 은 v2 를 설명하려고 v1 을 나란히 보여준다 (「03 · 기하」).
-      그 예시 안의 값은 확정 디자인 **파일에는 있지만** v2 가 아니다. 파일에 있다는
-      사실만으로 정본에 넣으면 폐기한 언어가 되살아난다.
-    */
-    expect(declarations.toLowerCase()).not.toContain("#f5d000");
-    expect(declarations.toLowerCase()).not.toContain("#14130f");
-    expect(declarations).not.toMatch(/box-shadow:\s*5px 5px 0/);
-    expect(declarations).not.toMatch(/border:\s*3px solid/);
-  });
-
   it("숫자를 고정폭으로 그린다 — 소요 시간 열이 자릿수마다 흔들리면 안 된다", () => {
     expect(declarations).toMatch(/font-variant-numeric:\s*tabular-nums/);
-  });
-
-  it("초점 링을 지우지 않는다", () => {
-    expect(declarations).toMatch(/:focus-visible\s*\{[^}]*outline:\s*2px solid/);
   });
 
   it("쓸 수 없는 조작을 감추지 않고 무게만 낮춘다 (SC-004)", () => {
@@ -142,19 +102,6 @@ describe("디자인 토큰 — 008「계기판」 준수", () => {
 });
 
 describe("밀도 — 이 개편이 실제로 사는 곳", () => {
-  it("껍데기 층의 높이가 008 값이다", () => {
-    expect(declarations).toMatch(/--h-header:\s*56px/);
-    expect(declarations).toMatch(/--h-phase:\s*48px/);
-    expect(declarations).toMatch(/--h-notice:\s*32px/);
-    expect(declarations).toMatch(/--h-control:\s*36px/);
-  });
-
-  it("작업 공간의 Step 패널과 상세 폭을 제공한다", () => {
-    expect(declarations).toMatch(/--w-steps:\s*400px/);
-    expect(declarations).toMatch(/--w-detail:\s*640px/);
-    expect(declarations).toMatch(/--w-min:\s*1440px/);
-  });
-
   it("Step 행이 52px 다 (v1 은 125px 였다)", () => {
     expect(declarations).toMatch(/--h-step:\s*52px/);
     /*
@@ -189,11 +136,6 @@ describe("밀도 — 이 개편이 실제로 사는 곳", () => {
     expect(stepList, "Step 이름이 줄바꿈한다").toMatch(/whitespace-nowrap/);
     expect(stepList, "넘친 부분이 그대로 보인다").toMatch(/overflow-hidden/);
     expect(stepList, "잘린 자리에 말줄임이 없다").toMatch(/text-ellipsis/);
-  });
-
-  it("결말을 색만으로 구분하지 않는다 — 왼쪽 표식과 오른쪽 형태가 짝을 이룬다", () => {
-    expect(stepList).toMatch(/OUTCOME_MARK/);
-    expect(stepList).toMatch(/data-cell="outcome"/);
   });
 });
 

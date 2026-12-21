@@ -135,19 +135,20 @@ def test_can_commit_turns_true_once_something_is_made(
 # ─── 버리기 (T037 · FR-027 · 불변식 9 · SC-004) ─────────────────────────────
 
 
-@pytest.mark.parametrize("round_no", range(20))
+@pytest.mark.parametrize("made", [1, 2, 3])
 def test_discard_restores_the_list_exactly_every_time(
-    keyed_client: TestClient, fixture_app: str, round_no: int
+    keyed_client: TestClient, fixture_app: str, made: int
 ) -> None:
-    """**불변식 9 — 20회 모두** 시작 전과 id·순서·내용까지 같다 (SC-004).
+    """**불변식 9** — 버리면 시작 전과 id·순서·내용까지 같다 (SC-004).
 
-    반복인 이유는 이것이 신뢰의 기반이기 때문이다. 스무 번 중 한 번이라도 목록이
-    달라지면 사용자는 버리기를 누르지 못하고, 누르지 못하면 시행착오 루프가 성립하지
-    않는다.
+    실제로 되돌아가는지는 세션·컴파일러·이벤트가 함께 도는 자리에서만 확인된다 — 단위
+    계층(`test_rerecord_transaction.py`)은 순수 함수만 본다. 그래서 여기서도 돈다.
 
-    통합 계층에서 20회를 도는 대가는 시간이다. 그럼에도 여기서 도는 이유는 단위
-    계층(`test_rerecord_transaction.py`)이 **순수 함수**만 보기 때문이다 — 실제로
-    되돌아가는지는 세션·컴파일러·이벤트가 함께 도는 자리에서만 확인된다.
+    **만든 Step 수(1·2·3)로만 나눈다.** 016 때는 SC-004 의 「20회 반복 20회 모두」를
+    `round_no % 3` 으로 20번 돌렸지만, 서로 다른 경로는 이 셋뿐이고 나머지 17회는 같은
+    경로의 반복이었다 — 실브라우저로 약 2분이 들었다. 20회 반복은 단위 계층의
+    `test_rerecord_transaction.py::test_discard_restores_exactly_every_time` 가 계속 돈다.
+    (헌법 Gate 4: 중복)
     """
     test_id = record_login(keyed_client, fixture_app)
     saved = [s["id"] for s in keyed_client.get(f"/api/tests/{test_id}").json()["steps"]]
@@ -157,7 +158,7 @@ def test_discard_restores_the_list_exactly_every_time(
     try:
         before = snapshot(keyed_client, sid)
         at = len(saved) - 1
-        for i in range(1 + round_no % 3):
+        for i in range(made):
             insert_manual(keyed_client, sid, f"{fixture_app}/projects.html?r={i}", at + i)
 
         assert snapshot(keyed_client, sid) != before, "만들지 않았으면 검사가 헛돈다"
@@ -167,7 +168,7 @@ def test_discard_restores_the_list_exactly_every_time(
         wait_for_state(keyed_client, sid, {"paused"})
 
         assert snapshot(keyed_client, sid) == before, (
-            f"{round_no}회차에서 목록이 시작 전과 달라졌다 — 불변식 9 위반"
+            f"{made}개를 만든 뒤 버렸는데 목록이 시작 전과 달라졌다 — 불변식 9 위반"
         )
     finally:
         stop_quietly(keyed_client, sid)
