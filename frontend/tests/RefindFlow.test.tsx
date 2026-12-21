@@ -43,6 +43,10 @@ it("요소 찾기 실패면 입구가 열려 실패 Step 으로 가고, 다른 �
   expect(document.querySelector('[data-disabled-reason="ai.refind"]')?.textContent).toContain(
     "요소를 찾지 못해 실패한 Step 에만",
   );
+  // FR-011: 잠긴 이유만이 아니라 대신 할 일(직접 편집·구간 다시 녹화)까지 말한다.
+  expect(document.querySelector('[data-disabled-reason="ai.refind"]')?.textContent).toContain(
+    "구간을 다시 녹화",
+  );
 });
 
 it("제안이 오면 띠의 수락 버튼이 열리고 누르면 수락 통로로 간다", () => {

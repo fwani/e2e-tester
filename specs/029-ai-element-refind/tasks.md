@@ -145,4 +145,4 @@ description: "Task list for 029 실패한 자리에서 AI 로 요소 다시 찾�
 
 ## Phase 8: Convergence
 
-- [ ] T049 frontend/src/lib/wording.ts 의 잠김 사유 `DISABLED_REASON.C20` 에 대안(직접 편집, 구간 다시 녹화)을 함께 말하도록 문구를 보강하고, frontend/tests/RefindFlow.test.tsx 의 「다른 실패면 잠김 사유가 보인다」 단언이 대안 안내까지 보게 한다 per FR-011 (partial)
+- [X] T049 frontend/src/lib/wording.ts 의 잠김 사유 `DISABLED_REASON.C20` 에 대안(직접 편집, 구간 다시 녹화)을 함께 말하도록 문구를 보강하고, frontend/tests/RefindFlow.test.tsx 의 「다른 실패면 잠김 사유가 보인다」 단언이 대안 안내까지 보게 한다 per FR-011 (partial)
