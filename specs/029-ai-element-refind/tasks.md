@@ -149,4 +149,4 @@ description: "Task list for 029 실패한 자리에서 AI 로 요소 다시 찾�
 
 ## Phase 9: Convergence
 
-- [ ] T050 backend/src/itb/api/routes/sessions.py 의 `stop` 이 열린 다시 찾기를 거절과 같은 경로(`_end_refind` → `refind_changed`)로 끝내게 하고, backend/tests/us_refind/test_reject.py 에 1건(다시 찾기 중 세션 종료 → 세션 보기의 `refind` 가 비고 정의가 시작 전과 같으며 저장이 잠기지 않는다; 잡는 결함: 종료 후 잠김·종료 뒤 수락) per FR-027 / T039a (partial)
+- [X] T050 backend/src/itb/api/routes/sessions.py 의 `stop` 이 열린 다시 찾기를 거절과 같은 경로(`_end_refind` → `refind_changed`)로 끝내게 하고, backend/tests/us_refind/test_reject.py 에 1건(다시 찾기 중 세션 종료 → 세션 보기의 `refind` 가 비고 정의가 시작 전과 같으며 저장이 잠기지 않는다; 잡는 결함: 종료 후 잠김·종료 뒤 수락) per FR-027 / T039a (partial)

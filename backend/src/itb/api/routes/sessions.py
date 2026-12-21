@@ -3841,6 +3841,11 @@ async def stop(session_id: str, state: State) -> SessionView:
 
     w.recorder.stop()
     await _cancel_agent(w)
+    # 029 FR-027 — 종료는 다시 찾기를 거절과 같은 길로 끝낸다. 열어 두면 남은 세션의 저장이
+    # 잠기고, 브라우저가 없는 채로 제안을 수락할 수 있다. 에이전트를 멈춘 **뒤**에 한다.
+    if _refind_open(w):
+        _end_refind(w)
+        await w.session.emit("refind_changed", refind=None)
     # 010 FR-347 — 세션이 끝나면 조작을 받지 않는다. 미러를 세우기 **전에** 닫는다:
     # 순서가 반대면 프레임이 멈춘 사이에 마지막 조작이 들어올 수 있다.
     await _close_control_channel(state, session_id, "세션을 종료했습니다.")

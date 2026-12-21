@@ -64,3 +64,27 @@ def test_an_ai_error_closes_the_refind_like_a_reject(
         assert _definition_bytes(keyed_client, test_id) == before
     finally:
         stop_quietly(keyed_client, sid)
+
+
+def test_stopping_the_session_closes_the_refind_like_a_reject(
+    keyed_client: TestClient, fixture_app: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """잡는 결함: 종료한 세션에 다시 찾기가 남아 저장이 잠기고 종료 뒤에도 수락된다 (FR-027)."""
+    test_id = record_login(keyed_client, fixture_app)
+    step_id = break_click_target(keyed_client, test_id)
+    before = _definition_bytes(keyed_client, test_id)
+
+    install_driver(monkeypatch, [observe(), refind_named("로그인")])
+    sid = open_refind(keyed_client, test_id, step_id)
+    try:
+        keyed_client.post(f"/api/sessions/{sid}/chat", json={"text": "다시 찾아 주세요."})
+        wait_for_state(keyed_client, sid, {"paused"})
+        assert keyed_client.get(f"/api/sessions/{sid}").json()["refind"]["proposal"] is not None
+
+        stopped = keyed_client.post(f"/api/sessions/{sid}/stop")
+        assert stopped.status_code == 200, stopped.text
+        assert stopped.json()["refind"] is None
+        assert keyed_client.post(f"/api/sessions/{sid}/refind/accept").status_code == 409
+        assert _definition_bytes(keyed_client, test_id) == before
+    finally:
+        stop_quietly(keyed_client, sid)
