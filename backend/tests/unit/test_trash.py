@@ -190,6 +190,10 @@ def add_result(repo: ProjectRepository, test_id: str) -> pathlib.Path:  # noqa: 
     runs = repo.paths.run_dir(test_id)
     runs.mkdir(parents=True, exist_ok=True)
     (runs / "result.json").write_text('{"결과": true}', encoding="utf-8")
+    # 029 FR-026 — 다시 찾기 이력과 마지막 통과 화면도 같은 자리에 있다.
+    (runs / "refind-history.json").write_text('{"entries": []}', encoding="utf-8")
+    (runs / "last-pass").mkdir()
+    (runs / "last-pass" / "step-01.png").write_bytes(b"png")
     return runs
 
 
@@ -256,6 +260,8 @@ def test_restore_puts_everything_back(store: pathlib.Path) -> None:
 
     assert sorted(p.name for p in repo.paths.tests_dir.iterdir()) == before
     assert (runs / "result.json").read_text(encoding="utf-8") == '{"결과": true}'
+    assert (runs / "refind-history.json").exists()
+    assert (runs / "last-pass" / "step-01.png").exists()
     assert not trashed.entry.exists(), "빈 항목 디렉터리가 남았다"
 
 

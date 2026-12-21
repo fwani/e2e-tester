@@ -41,15 +41,19 @@
 |---|---|
 | 조건 | 제안이 있다 |
 | 하는 일 | 제안을 Step 에 적용(data-model §3 적용 규칙) → 정의 저장 → 트랜잭션 확정 → 이력 1건 |
-| 응답 | `SessionView` (멈춤 위치는 그 Step, 이어서 실행 가능) |
-| 이벤트 | `refind_changed` (`refind: null`), 기존 정의 변경 이벤트 |
+| 응답 | `{ "session": SessionView, "history_saved": bool }` (멈춤 위치는 그 Step, 이어서 실행 가능) |
+| 이벤트 | `refind_changed` (`refind: null`), `step_updated` |
 
-| 거절 | 코드 | 문장 |
+| 거절 | 코드 (HTTP 409) | 문장 |
 |---|---|---|
-| 제안이 없다 | `INVALID_STATE` | 수락할 제안이 없습니다. |
-| 다시 찾기 세션이 아니다 | `INVALID_STATE` | 다시 찾기 중이 아닙니다. |
+| 제안이 없다 | `DEFINITION_INVALID` | 수락할 제안이 없습니다. |
+| 다시 찾기 세션이 아니다 | `DEFINITION_INVALID` | 다시 찾기 중이 아닙니다. |
+| AI 턴이 도는 중 | `NOT_PAUSED` | 지금은 끝낼 수 없습니다. AI 가 멈춘 뒤 다시 누르세요. |
 
-이력 쓰기가 실패해도 수락은 성공한다. 응답에 `history_saved: false` 를 싣고 화면이 한 줄로 알린다.
+정의는 디스크의 정의에 같은 적용 함수를 써서 **대상만** 바꿔 저장한다. 이력 쓰기가 실패해도 수락은 성공한다
+(`history_saved: false`, 화면이 한 줄로 알린다).
+
+> 구현 기록: 기존 오류 분류에 `INVALID_STATE` 가 없어 026 결말 라우트와 같은 `DEFINITION_INVALID`(409)를 쓴다.
 
 ## §3 거절 — `POST /api/sessions/{id}/refind/reject`
 
@@ -69,20 +73,24 @@
   "type": "refind_changed",
   "refind": null | {
     "step_id": "step-03",
+    "target_index": 2,
+    "label": "지우기 클릭",
+    "has_intent": true,                 // false 면 화면이 「꼼꼼히 확인하세요」 안내
     "proposal": null | {
       "slot": "target",                 // target | drop_target | assertion.target
+      "reason": "...",
       "old_description": "...",
       "new_description": "...",
       "old_candidates": [ { "kind": "role", "value": "...", "status": "verified" } ],
       "new_candidates": [ ... ],
-      "old_screenshot_url": "/api/tests/t-0001/last-pass/step-03.png" | null,
-      "new_screenshot_url": "/api/sessions/{id}/refind/screenshot"
+      "old_screenshot_url": "/api/tests/t-0001/last-pass/step-03.png",   // 파일 없으면 404
+      "new_screenshot_url": "/api/sessions/{id}/refind/screenshot?rev=1" | null
     }
   }
 }
 ```
 
-후보의 `value` 는 기존 Step 응답과 같은 규칙으로 싣는다(민감 값은 이미 정의에 없다).
+같은 모양이 `SessionView.refind` 에도 실린다. 후보의 `value` 는 기존 Step 응답과 같은 규칙으로 싣는다(민감 값은 이미 정의에 없다).
 
 ## §5 마지막 통과 화면 — `GET /api/tests/{test_id}/last-pass/{step_id}.png`
 
@@ -102,4 +110,6 @@
 - 세션 편집 `PATCH /api/sessions/{id}/steps/{step_id}`: `intent: str | null` 추가. `null` 을 명시하면 지운다
   (필드를 보내지 않으면 그대로). `update_step(..., intent=..., clear_intent=...)` 한 자리로 간다.
 - 정의 편집 `PUT /api/tests/{test_id}/definition`: 정의 전체를 받으므로 필드가 그대로 실린다.
-- 다시 찾기 중(제안 있음)에는 모든 편집 요청이 `INVALID_STATE`「다시 찾기를 끝내세요」로 거절된다 (FR-022).
+- 다시 찾기가 열려 있는 동안(수락·거절 전, 제안 유무와 무관) 모든 편집 요청과 저장이 `DEFINITION_INVALID`(409)
+  「다시 찾기를 끝내세요」로 거절된다 (FR-022). 거절이 「시작 전과 같음」(SC-003)을 지키려면 그 사이에 다른 Step 이
+  바뀌어서는 안 된다.

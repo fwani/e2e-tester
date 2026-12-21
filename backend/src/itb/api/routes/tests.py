@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import pathlib
+import re
 from datetime import UTC, datetime
 from typing import Annotated, Literal, Self
 
@@ -27,7 +28,7 @@ from itb.domain.manual_step import (
     build_step,
 )
 from itb.domain.run_result import Outcome, RunResult, RunScope
-from itb.domain.step import Step
+from itb.domain.step import STEP_ID_PATTERN, Step
 from itb.domain.test_case import (
     GROUP_PREFIX_MAX_LENGTH,
     GROUP_PREFIX_PATTERN,
@@ -37,6 +38,7 @@ from itb.domain.test_case import (
     Test,
     Variable,
     derive_variables,
+    is_valid_test_id,
     number_of,
     prefix_of,
     undefined_variable_references,
@@ -785,6 +787,59 @@ async def get_step_screenshot(test_id: str, index: int, state: State) -> FileRes
         )
     file = _artifact_file(repo.paths.root, step.screenshot, "화면")
     return FileResponse(file, media_type="image/png")
+
+
+@router.get("/{test_id}/last-pass/{step_id}.png")
+async def get_last_pass_screenshot(test_id: str, step_id: str, state: State) -> FileResponse:
+    """그 Step 이 **마지막으로 통과했을 때의** 화면 (029 api-contract §5 · research R5).
+
+    다시 찾기 비교 패널의 「옛 화면」이다. 없으면 404 — 화면이 「옛 화면 없음」으로 보인다.
+    경로 조각은 **패턴으로 먼저 거른다** — 파일 경로를 만드는 값이라 순회를 막는다.
+    """
+    from itb.execution.artifacts import LAST_PASS_DIR  # noqa: PLC0415
+
+    if not is_valid_test_id(test_id) or not re.fullmatch(STEP_ID_PATTERN, step_id):
+        raise bad_request(ErrorCode.DEFINITION_INVALID, "테스트·Step 식별자 형식이 아닙니다.")
+    repo = state.require_repository()
+    file = repo.paths.run_dir(test_id) / LAST_PASS_DIR / f"{step_id}.png"
+    if not file.is_file():
+        raise not_found(
+            ErrorCode.TEST_NOT_FOUND,
+            "이 Step 이 통과했던 화면이 남아 있지 않습니다.",
+        )
+    return FileResponse(file, media_type="image/png")
+
+
+class RefindHistoryEntry(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    at: str
+    step_id: str
+    slot: str
+    origin: str
+    old_description: str
+    new_description: str
+
+
+class RefindHistoryResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    entries: list[RefindHistoryEntry]
+    """최신순 (029 api-contract §6). 파일이 없거나 손상이면 빈 목록."""
+
+
+@router.get("/{test_id}/refind-history")
+async def get_refind_history(test_id: str, state: State) -> RefindHistoryResponse:
+    """다시 찾기 이력 (029 FR-025 · api-contract §6)."""
+    from itb.storage.refind_history import read_history  # noqa: PLC0415
+
+    if not is_valid_test_id(test_id):
+        raise bad_request(ErrorCode.DEFINITION_INVALID, "테스트 식별자 형식이 아닙니다.")
+    repo = state.require_repository()
+    entries = read_history(repo.paths.run_dir(test_id))
+    return RefindHistoryResponse(
+        entries=[RefindHistoryEntry(**e) for e in reversed(entries)]
+    )
 
 
 # ─── 정의 편집 (006) ────────────────────────────────────────────────────────

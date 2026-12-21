@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Annotated, Literal
 
-from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Depends, Response, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
 from itb.api.errors import (
@@ -35,6 +35,14 @@ from itb.api.ws.control_channel import (
     state_message,
     validate,
 )
+from itb.authoring.refind import (
+    RefindProposal,
+    RefindRefused,
+    apply_proposal,
+    check_refindable,
+    history_entry,
+    target_at,
+)
 from itb.authoring.rerecord import (
     EmptyRangeError,
     NothingCreatedError,
@@ -51,6 +59,7 @@ from itb.authoring.summary import (
     marked_steps,
 )
 from itb.domain.draft import DRAFT_ID_PATTERN, Draft, compose_instruction
+from itb.domain.locator import TargetLocator
 from itb.domain.run_pacing import DEFAULT_PACING, RunPacing, auto_pause, delay_ms
 from itb.domain.run_result import RunResult, RunScope, StepOutcome, scope_of
 from itb.domain.step import Author, NavigateStep, Step
@@ -90,6 +99,7 @@ from itb.mirror.prompts import BrowserPrompts
 from itb.mirror.tab_switch import MirrorController
 from itb.recording.inline_record import InlineRecording
 from itb.recording.recorder import Recorder
+from itb.recording.repick import RepickSlot
 from itb.secrets.keys import load_private_or_reason, load_public_or_none
 from itb.secrets.readiness import assess
 from itb.secrets.resolver import VariableResolver
@@ -97,6 +107,7 @@ from itb.secrets.scrubber import Scrubber
 from itb.secrets.store import SecretStore
 from itb.storage import preferences
 from itb.storage.drafts import DraftNotFoundError
+from itb.storage.refind_history import append_history
 from itb.storage.repository import ProjectError, ProjectRepository
 from itb.storage.yaml_io import DefinitionError
 
@@ -115,6 +126,31 @@ Step 기본 대기 시간이 5000ms 이므로(research R8) 보통 그 안에 끝
 
 
 # ─── 세션 작업 상태 (메모리 전용) ───────────────────────────────────────────
+
+
+@dataclass(slots=True)
+class RefindWork:
+    """진행 중인 다시 찾기 (029 data-model §3). 세션당 최대 하나, 저장하지 않는다.
+
+    트랜잭션은 026 것을 **대상 하나로 좁혀** 쓴다 (research R2). `step_edit` 칸에 두지 않는
+    이유는 화면이 둘을 구분해야 하기 때문이다 — 같은 칸이면 Step 수정 띠가 함께 그려진다.
+    """
+
+    step_id: str
+    slot: RepickSlot
+    origin: str
+    failure_code: str | None
+    failure_message: str | None
+    tx: StepEditTransaction
+    proposal: RefindProposal | None = None
+    screenshot: bytes | None = None
+    """지목 시점 화면. 메모리에만 있다 — 세션이 끝나면 사라진다."""
+    revision: int = 0
+    """제안이 바뀔 때마다 1 씩. 화면이 옛 지목 화면을 캐시로 다시 쓰지 않게 주소에 붙인다."""
+
+    @property
+    def settled(self) -> bool:
+        return self.tx.settled
 
 
 @dataclass(slots=True)
@@ -261,6 +297,9 @@ class SessionWork:
     """
 
     # ─── Step 수정 (026) ───────────────────────────────────────────────────
+    refind: RefindWork | None = None
+    """진행 중인 다시 찾기 (029). `mode="refind"` 만 만든다. 다른 트랜잭션과 겹치지 않는다."""
+
     step_edit: StepEditTransaction | None = None
     """진행 중인 Step 수정. 세션당 최대 하나 (026 data-model §3).
 
@@ -488,6 +527,10 @@ def require_paused(w: SessionWork) -> None:
     """
     from itb.execution.state_machine import is_editable  # noqa: PLC0415
 
+    if _refind_open(w):
+        # 029 FR-022 — 수락·거절 전에는 모든 편집이 잠긴다. 거절이 「시작 전과 같음」을
+        # 보장하려면(SC-003) 그 사이에 다른 Step 이 바뀌어서는 안 된다.
+        raise conflict(ErrorCode.DEFINITION_INVALID, REFIND_LOCK_MESSAGE)
     if not is_editable(w.session.state):
         raise conflict(
             ErrorCode.NOT_PAUSED,
@@ -538,8 +581,9 @@ class WorkPlanPayload(BaseModel):
 class CreateSessionRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    mode: Literal["record", "replay", "ai", "rerecord", "step_edit"]
-    """`rerecord` 는 016 의 구간 재녹화, `step_edit` 은 026 의 Step 수정이다.
+    mode: Literal["record", "replay", "ai", "rerecord", "step_edit", "refind"]
+    """`rerecord` 는 016 의 구간 재녹화, `step_edit` 은 026 의 Step 수정, `refind` 는 029 의
+    요소 다시 찾기다.
 
     **둘은 결과가 정반대다** — 재녹화는 고른 Step 을 버리고 새로 만들고, 수정은 고른
     Step 을 남긴 채 고친다. 그래서 하나의 모드에 담지 않는다 (026 spec 결정 3): 선택
@@ -614,6 +658,18 @@ class CreateSessionRequest(BaseModel):
     막고(FR-003) 이것이 마지막으로 막는다.
 
     순번이 아니라 id 인 이유는 016 과 같다 — 수정 중 앞에 Step 이 끼워지면 순번이 밀린다.
+    """
+
+    refind_step_id: str | None = None
+    """다시 찾을 Step 하나의 id (029 FR-012). `refind` 모드에서만 쓴다.
+
+    026 과 같은 이유로 값 하나다.
+    """
+
+    refind_origin: Literal["run", "result"] = "run"
+    """어디서 시작했나 — 이력에 남는다 (029 FR-024).
+
+    실행 화면 실패 안내면 `run`, 결과 화면이면 `result`.
     """
 
     pause_before_index: int | None = Field(default=None, ge=0)
@@ -698,6 +754,45 @@ class RerecordView(BaseModel):
     **서버가 판정한다.** 화면이 조건을 복제하면 서버와 갈리고, 갈리면 활성으로 그린
     버튼이 눌린 뒤 거절된다 (005 U-01 의 형태).
     """
+
+
+class RefindCandidateView(BaseModel):
+    """비교 패널의 후보 한 줄 (029 api-contract §4)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: str
+    value: str
+    status: str
+
+
+class RefindProposalView(BaseModel):
+    """AI 의 제안. 정의에는 아직 없다 (029 api-contract §4)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    slot: str
+    reason: str
+    old_description: str
+    new_description: str
+    old_candidates: list[RefindCandidateView]
+    new_candidates: list[RefindCandidateView]
+    old_screenshot_url: str
+    """마지막 통과 화면. 파일이 없으면 이 주소가 404 — 화면이 「옛 화면 없음」으로 보인다."""
+    new_screenshot_url: str | None
+
+
+class RefindView(BaseModel):
+    """진행 중인 다시 찾기 (029). `rerecord`·`step_edit` 과 동시에 차지 않는다."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    step_id: str
+    target_index: int
+    label: str
+    has_intent: bool
+    """의도가 없으면 화면이 「꼼꼼히 확인하세요」 안내를 띄운다 (ui-contract §3)."""
+    proposal: RefindProposalView | None
 
 
 class StepEditView(BaseModel):
@@ -926,6 +1021,9 @@ class SessionView(BaseModel):
     run_start_index: int = Field(default=0, ge=0)
     """현재 실행이 시작한 Step (005 FR-149·FR-150). 화면이 건너뛴 구간을 말하는 근거다."""
 
+    refind: RefindView | None = None
+    """진행 중인 다시 찾기 (029). 없으면 일반 세션이다."""
+
     blocked: BlockedView | None = None
     """AI 가 막혀 있으면 그 내용 (2026-09-11 사용자 보고).
 
@@ -1049,6 +1147,7 @@ def view_of(w: SessionWork) -> SessionView:
         run_start_index=w.engine.start_index if w.engine is not None else 0,
         rerecord=_rerecord_view(w),
         step_edit=_step_edit_view(w),
+        refind=_refind_view(w),
         blocked=_blocked_view(w),
         saved_at=w.saved_at,
     )
@@ -1116,6 +1215,12 @@ def _scope_hint(w: SessionWork) -> str:
     **여기가 허용 범위의 유일한 설명이다.** 도구가 자기 문장을 만들면 `in_scope` 와
     갈릴 수 있고, 갈리면 모델은 「된다고 했는데 거절당하는」 상태를 만난다.
     """
+    if _refind_open(w):
+        assert w.refind is not None  # noqa: S101
+        return (
+            f"다시 찾기 중입니다. {w.refind.step_id} 의 요소를 refind_target 으로 지목하는 것만 "
+            "할 수 있습니다."
+        )
     if w.step_edit is not None and not w.step_edit.settled:
         return (
             f"지금 고칠 수 있는 것은 {w.step_edit.target_id} (사용자가 고쳐 달라고 "
@@ -1275,7 +1380,7 @@ async def create_session(body: CreateSessionRequest, state: State) -> SessionVie
     project = repo.read_project()
 
     existing_test: Test | None = None
-    if body.mode in ("replay", "rerecord", "step_edit"):
+    if body.mode in ("replay", "rerecord", "step_edit", "refind"):
         if body.test_id is None:
             raise bad_request(
                 ErrorCode.DEFINITION_INVALID,
@@ -1292,7 +1397,7 @@ async def create_session(body: CreateSessionRequest, state: State) -> SessionVie
     draft: Draft | None = None
     instruction = body.ai_instruction
     if body.draft_id is not None:
-        if body.mode in ("replay", "rerecord", "step_edit"):
+        if body.mode in ("replay", "rerecord", "step_edit", "refind"):
             # 재실행·재녹화·수정은 이미 저장된 테스트를 다루므로 초안과 상관이 없다.
             raise bad_request(
                 ErrorCode.DEFINITION_INVALID,
@@ -1345,6 +1450,11 @@ async def create_session(body: CreateSessionRequest, state: State) -> SessionVie
                 f"Step 을 찾을 수 없습니다: {body.step_edit_step_id}",
                 next_action="화면을 새로 고친 뒤 다시 고르세요.",
             )
+
+    refind_setup: tuple[Step, RepickSlot, str | None, str | None] | None = None
+    if body.mode == "refind":
+        assert existing_test is not None  # noqa: S101 - 위에서 이미 거절했다
+        refind_setup = _check_refind_request(body, existing_test, repo)
 
     if body.mode == "ai":
         # FR-085 — 경계에서 검증한다. 길이·공백 규칙은 작성 계층이 갖는다.
@@ -1596,6 +1706,30 @@ async def create_session(body: CreateSessionRequest, state: State) -> SessionVie
             baseline_ids=frozenset(st.id for st in existing_test.steps),
         )
         await _start_runner(work, start_index=0, pause_before_index=arrival)
+    elif body.mode == "refind":
+        # 029 api-contract §1 — **026 과 같은 순서다.** 러너가 대상 직전까지 돌고 멈춘 뒤에야
+        # (첫 대화 턴에서) 에이전트가 생긴다. 이 구간에 언어모델은 없다 (원칙 II).
+        assert existing_test is not None  # noqa: S101 - 위에서 이미 거절했다
+        assert refind_setup is not None  # noqa: S101 - 위에서 확인했다
+        target, slot, failure_code, failure_message = refind_setup
+        await session.apply(Command.BEGIN_REPLAY)
+        _build_engine(work, state, existing_test)
+        arrival = next(i for i, st in enumerate(existing_test.steps) if st.id == target.id)
+        work.refind = RefindWork(
+            step_id=target.id,
+            slot=slot,
+            origin=body.refind_origin,
+            failure_code=failure_code,
+            failure_message=failure_message,
+            tx=StepEditTransaction(
+                target_id=target.id,
+                origin=target.model_copy(deep=True),
+                arrival_index=arrival,
+                baseline_ids=frozenset(st.id for st in existing_test.steps),
+                target_only=True,
+            ),
+        )
+        await _start_runner(work, start_index=0, pause_before_index=arrival)
     else:
         await session.apply(Command.BEGIN_AI)
         _build_agent(work, state)
@@ -1606,6 +1740,53 @@ async def create_session(body: CreateSessionRequest, state: State) -> SessionVie
     # 시작한 세션은 통보를 한 번도 받지 못한 채 관찰 국면의 주기로 돈다.
     work.mirror.set_control_phase(is_control_phase(session.state))
     return view_of(work)
+
+
+def _check_refind_request(
+    body: CreateSessionRequest, test: Test, repo: ProjectRepository
+) -> tuple[Step, RepickSlot, str | None, str | None]:
+    """다시 찾기를 시작할 수 있는지 **서버가** 확인한다 (029 FR-011 · research R7).
+
+    화면의 잠금만 믿지 않는다. 브라우저를 띄우기 전에 거절해야 창이 떴다 사라지지 않는다.
+    실패 코드는 마지막 실행 결과에서 읽는다 — 「대상을 찾지 못함」으로 실패했을 때만 연다.
+    """
+    if body.refind_step_id is None:
+        raise bad_request(
+            ErrorCode.DEFINITION_INVALID,
+            "다시 찾을 Step 을 지정하세요.",
+            next_action="실패한 Step 에서 「AI 로 다시 찾기」를 누르세요.",
+        )
+    if body.ai_instruction is not None:
+        raise bad_request(
+            ErrorCode.DEFINITION_INVALID,
+            "다시 찾기는 지시문 대신 대화로 진행합니다.",
+            next_action="세션을 연 뒤 대화로 지시하세요.",
+        )
+    target = next((st for st in test.steps if st.id == body.refind_step_id), None)
+    if target is None:
+        raise bad_request(
+            ErrorCode.DEFINITION_INVALID,
+            f"{body.refind_step_id} 을 찾을 수 없습니다.",
+            next_action="화면을 새로 고친 뒤 다시 고르세요.",
+        )
+    failure_code: str | None = None
+    failure_message: str | None = None
+    with contextlib.suppress(Exception):
+        result = repo.read_result(test.id)
+        if result is not None:
+            hit = next((r for r in result.steps if r.step_id == target.id), None)
+            if hit is not None and hit.error_code is not None:
+                failure_code = hit.error_code.value
+                failure_message = hit.error_message
+    try:
+        slot = check_refindable(target, failure_code)
+    except RefindRefused as exc:
+        raise bad_request(
+            ErrorCode.DEFINITION_INVALID,
+            str(exc),
+            next_action="직접 편집하거나 구간을 다시 녹화하세요.",
+        ) from exc
+    return target, slot, failure_code, failure_message
 
 
 # ─── 재실행 조립 (US2) ─────────────────────────────────────────────────────
@@ -1677,7 +1858,7 @@ def _build_agent(work: SessionWork, state: AppState) -> None:
     """
     from itb.authoring.agent import AuthoringAgent
     from itb.authoring.compiler import StepCompiler
-    from itb.authoring.tools import BrowserToolbox
+    from itb.authoring.tools import BrowserToolbox, RefindToolbox
     from itb.secrets.capture import SensitiveCapturer
 
     repo = state.require_repository()
@@ -1703,7 +1884,9 @@ def _build_agent(work: SessionWork, state: AppState) -> None:
     )
     work.compiler = compiler
 
-    toolbox = BrowserToolbox(
+    # 029 agent-tools §3 — 다시 찾기면 허용 밖 도구가 거절문을 돌려주는 상자를 쓴다.
+    toolbox_class = RefindToolbox if work.refind is not None else BrowserToolbox
+    toolbox = toolbox_class(
         session=work.session,
         executor=StepExecutor(work.session, resolver),
         allocate_step_id=lambda: allocate_step_id(work.steps),
@@ -1774,6 +1957,9 @@ def _build_agent(work: SessionWork, state: AppState) -> None:
         # 025 FR-025 — **AI 가 표시한 것과 사람이 되돌린 것이 같은 통로로 간다**
         # (016 FR-039 와 같은 판단). 통로가 둘이면 한쪽만 그리는 자리가 생긴다.
         on_plan_change=lambda item: _emit_plan_progress(work, item),
+        # 029 — 대상은 세션이 정한다. 끝난(수락·거절) 다시 찾기는 `None` 이라 도구가 거절한다.
+        refind_source=lambda: _refind_source(work),
+        on_refind_proposal=lambda proposal, page: _on_refind_proposal(work, proposal, page),
     )
     work.toolbox = toolbox
     work.agent = AuthoringAgent(
@@ -1796,7 +1982,7 @@ def _build_agent(work: SessionWork, state: AppState) -> None:
         # 016 의 `range_ids` 가 「교체 대상」을 표시하던 자리이며, 새 통로를 만들지
         # 않는다 — 경로마다 AI 가 아는 것이 다르면 사용자는 어느 경로에서 무엇을 말할
         # 수 있는지 예측하지 못한다 (016 FR-005 가 세운 규칙).
-        summary_source=lambda: build_definition_summary(
+        summary_source=lambda: _refind_brief(work) + build_definition_summary(
             work.steps,
             **_summary_marks(work),
             # 025 research R6 — **계획이 붙을 때만 좁힌다.** 계획이 없는 세션은 016 이
@@ -1818,8 +2004,129 @@ def _summary_marks(work: SessionWork) -> dict[str, object]:
             list(work.rerecord.range.step_ids) if work.rerecord is not None else None
         ),
         step_edit_id=work.step_edit.target_id if work.step_edit is not None else None,
+        refind_id=work.refind.step_id if work.refind is not None else None,
     )
     return {"range_ids": ids, "mark": mark}
+
+
+# ─── 다시 찾기 (029) ─────────────────────────────────────────────────────
+
+
+def _refind_source(work: SessionWork) -> tuple[Step, RepickSlot] | None:
+    """도구가 다시 찾을 Step 과 그 자리. 끝났거나 대상이 사라졌으면 `None`."""
+    r = work.refind
+    if r is None or r.settled:
+        return None
+    step = next((st for st in work.steps if st.id == r.step_id), None)
+    return None if step is None else (step, r.slot)
+
+
+def _refind_brief(work: SessionWork) -> str:
+    """요약 앞에 붙일 다시 찾기 안내 (029 FR-015 · agent-tools §4). 아니면 빈 문자열.
+
+    실패 문장은 **스크러버를 지난다** — 실패 메시지에 입력 값이 섞여 있을 수 있다 (FR-028).
+    """
+    from itb.authoring.summary import build_refind_brief  # noqa: PLC0415
+
+    source = _refind_source(work)
+    if source is None:
+        return ""
+    r = work.refind
+    assert r is not None  # noqa: S101 - source 가 있으면 있다
+    step, slot = source
+    message = r.failure_message
+    if message and isinstance(work.resolver, VariableResolver):
+        message = Scrubber(work.resolver.resolved_sensitive_values()).scrub(message)
+    return build_refind_brief(step, target_at(step, slot), r.failure_code, message) + "\n\n"
+
+
+async def _on_refind_proposal(work: SessionWork, proposal: RefindProposal, page: object) -> None:
+    """AI 의 제안을 보관하고 화면에 알린다 (029 FR-019). **정의는 바꾸지 않는다.**
+
+    뒤 제안이 앞 제안을 대체한다 — 수락 전에는 정의가 그대로라 되돌릴 것이 없다.
+    """
+    r = work.refind
+    if r is None or r.settled:
+        return
+    shot: bytes | None = None
+    with contextlib.suppress(Exception):
+        shot = await page.screenshot(type="png")  # type: ignore[attr-defined]
+    r.proposal = proposal
+    r.screenshot = shot
+    r.revision += 1
+    await work.session.emit("refind_changed", refind=_refind_payload(work))
+
+
+def _refind_open(w: SessionWork) -> bool:
+    return w.refind is not None and not w.refind.settled
+
+
+REFIND_LOCK_MESSAGE = "다시 찾기를 끝내세요 — 수락하거나 거절한 뒤 편집·저장할 수 있습니다."
+"""029 FR-022 — 다시 찾기가 열려 있는 동안 편집·저장이 잠긴 사유."""
+
+
+def _target_candidates(target: TargetLocator | None) -> list[RefindCandidateView]:
+    """비교 패널에 보일 후보 목록. 값은 정의에 있는 그대로다 (민감 값은 정의에 없다)."""
+    if target is None:
+        return []
+    out: list[RefindCandidateView] = []
+    if target.test_id is not None:
+        tid = target.test_id
+        out.append(RefindCandidateView(kind="test_id", value=tid.value, status=tid.status.value))
+    if target.role is not None:
+        value = f"{target.role} {target.accessible_name or ''}".strip()
+        status = target.role_status.value if target.role_status is not None else "unverified"
+        out.append(RefindCandidateView(kind="role", value=value, status=status))
+    for kind in ("label", "text", "css"):
+        cand = getattr(target, kind)
+        if cand is not None:
+            out.append(RefindCandidateView(kind=kind, value=cand.value, status=cand.status.value))
+    if target.stable_attr is not None:
+        a = target.stable_attr
+        out.append(
+            RefindCandidateView(
+                kind="stable_attr", value=f"{a.name}={a.value}", status=a.status.value
+            )
+        )
+    return out
+
+
+def _refind_view(w: SessionWork) -> RefindView | None:
+    """진행 중인 다시 찾기를 뷰로 (029 api-contract §4). 끝났으면 `None`."""
+    r = w.refind
+    if r is None or r.settled:
+        return None
+    index = next((i for i, st in enumerate(w.steps) if st.id == r.step_id), r.tx.arrival_index)
+    step = w.steps[index] if index < len(w.steps) else None
+    proposal: RefindProposalView | None = None
+    if r.proposal is not None:
+        test_id = w.saved_test_id or ""
+        proposal = RefindProposalView(
+            slot=r.proposal.slot.value,
+            reason=r.proposal.reason,
+            old_description=r.proposal.old_description,
+            new_description=r.proposal.new_description,
+            old_candidates=_target_candidates(r.proposal.old_target),
+            new_candidates=_target_candidates(r.proposal.new_target),
+            old_screenshot_url=f"/api/tests/{test_id}/last-pass/{r.step_id}.png",
+            new_screenshot_url=(
+                f"/api/sessions/{w.session.session_id}/refind/screenshot?rev={r.revision}"
+                if r.screenshot is not None
+                else None
+            ),
+        )
+    return RefindView(
+        step_id=r.step_id,
+        target_index=index,
+        label=step.label if step is not None else "",
+        has_intent=bool(step is not None and step.intent),
+        proposal=proposal,
+    )
+
+
+def _refind_payload(w: SessionWork) -> dict[str, object] | None:
+    view = _refind_view(w)
+    return None if view is None else view.model_dump(mode="json")
 
 
 async def _apply_ai_edit(work: SessionWork, result: object) -> None:
@@ -1959,6 +2266,11 @@ async def _settle_agent_outcome(work: SessionWork, outcome: object) -> None:
             "ai_error",
             **error_payload(ErrorCode.AI_FAILED, outcome.reason or "AI 수행이 실패했습니다."),
         )
+        if _refind_open(work):
+            # 029 FR-027 — AI 오류(호출 상한·모델 오류)로 끝난 다시 찾기는 거절과 같은 길로
+            # 닫는다. 정의는 시작 전과 같다.
+            _end_refind(work)
+            await work.session.emit("refind_changed", refind=None)
         await _hold_for_review(work)
         return
 
@@ -2891,6 +3203,124 @@ async def rerecord_discard(session_id: str) -> SessionView:
     return view_of(w)
 
 
+# ─── 다시 찾기의 두 결말 (029 · contracts/api-contract §2·§3) ──────────────
+
+
+class RefindAcceptView(BaseModel):
+    """수락 응답 — 세션 뷰에 이력 저장 여부를 더한다 (api-contract §2)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    session: SessionView
+    history_saved: bool
+
+
+def _require_open_refind(w: SessionWork) -> RefindWork:
+    r = w.refind
+    if r is None or r.settled:
+        raise conflict(ErrorCode.DEFINITION_INVALID, "다시 찾기 중이 아닙니다.")
+    return r
+
+
+def _require_refind_idle(w: SessionWork) -> None:
+    """AI 턴이 도는 중에는 결말을 내지 않는다 — 제안이 그 사이 바뀔 수 있다."""
+    from itb.execution.state_machine import is_editable  # noqa: PLC0415
+
+    if not is_editable(w.session.state):
+        raise conflict(
+            ErrorCode.NOT_PAUSED,
+            f"현재 상태가 '{state_label(w.session.state)}' 이므로 지금은 끝낼 수 없습니다. "
+            "AI 가 멈춘 뒤 다시 누르세요.",
+            state=w.session.state.value,
+        )
+
+
+@router.post("/{session_id}/refind/accept")
+async def refind_accept(session_id: str, state: State) -> RefindAcceptView:
+    """수락 — 대상만 바꿔 **정의에 저장**하고 이력 1건을 남긴다 (029 FR-020·FR-024).
+
+    디스크의 정의에 **같은 함수**(`apply_proposal`)를 적용한다. 세션 목록을 통째로 쓰지 않는
+    이유는 그 사이 다른 칸(이름·변수)을 이 세션이 들고 있지 않기 때문이다 — 바꾼 것만 쓴다.
+    이력 쓰기가 실패해도 수락은 성공한다 (`history_saved: false`).
+    """
+    w = work_of(session_id)
+    r = _require_open_refind(w)
+    _require_refind_idle(w)
+    proposal = r.proposal
+    if proposal is None:
+        raise conflict(ErrorCode.DEFINITION_INVALID, "수락할 제안이 없습니다.")
+    repo = state.require_repository()
+    test_id = w.saved_test_id
+    if test_id is None:  # pragma: no cover - refind 는 저장된 테스트에서만 열린다
+        raise conflict(ErrorCode.DEFINITION_INVALID, "저장된 테스트가 아닙니다.")
+    try:
+        on_disk = repo.read_test(test_id)
+        saved = on_disk.model_copy(update={"steps": apply_proposal(on_disk.steps, proposal)})
+        session_steps = apply_proposal(w.steps, proposal)
+    except (ProjectError, RefindRefused) as exc:
+        raise conflict(ErrorCode.DEFINITION_INVALID, str(exc)) from exc
+    repo.write_test(saved)
+
+    w.steps = session_steps
+    result = r.tx.commit(w.steps, w.current_step_index)
+    _apply_rerecord_edit(w, result)
+    r.tx.close()
+    w.saved_at = datetime.now(UTC)
+    w.saved_snapshot = list(w.steps)
+
+    history_saved = True
+    try:
+        append_history(repo.paths.run_dir(test_id), history_entry(proposal, r.origin))
+    except OSError:
+        history_saved = False
+
+    await w.session.emit("refind_changed", refind=None)
+    changed = next(st for st in w.steps if st.id == proposal.step_id)
+    await w.session.emit("step_updated", step=changed.model_dump(mode="json"))
+    return RefindAcceptView(session=view_of(w), history_saved=history_saved)
+
+
+@router.post("/{session_id}/refind/reject")
+async def refind_reject(session_id: str) -> SessionView:
+    """거절 — 제안을 버리고 정의를 시작 전으로 둔다. 도착점 멈춤은 그대로다 (029 FR-021).
+
+    제안이 없어도 된다(다시 찾기를 그만둠). 편집이 잠겨 있었으므로 세션 목록은 시작 때와 같고,
+    트랜잭션의 원본 복원은 그것을 한 번 더 보증한다.
+    """
+    w = work_of(session_id)
+    _require_open_refind(w)
+    _require_refind_idle(w)
+    _end_refind(w)
+    await w.session.emit("refind_changed", refind=None)
+    return view_of(w)
+
+
+def _end_refind(w: SessionWork) -> None:
+    """거절과 같은 결말 — 제안 폐기, 원본 복원, 닫기. 세션 종료·AI 오류도 이 길이다 (FR-027)."""
+    r = w.refind
+    if r is None or r.settled:
+        return
+    r.proposal = None
+    r.screenshot = None
+    result = r.tx.discard(w.steps, w.current_step_index)
+    _apply_rerecord_edit(w, result)
+    r.tx.close()
+
+
+@router.get("/{session_id}/refind/screenshot")
+async def refind_screenshot(session_id: str) -> Response:
+    """지목 시점 화면 (029 api-contract §4). 없으면 404."""
+    w = work_of(session_id)
+    r = w.refind
+    if r is None or r.screenshot is None:
+        raise not_found(ErrorCode.DEFINITION_INVALID, "지목 시점 화면이 없습니다.")
+    return Response(
+        content=r.screenshot,
+        media_type="image/png",
+        headers={"Cache-Control": "no-store"},
+    )
+
+
 # ─── Step 수정의 두 결말 (026 US2 · contracts/api-contract §2·§3) ──────────
 
 
@@ -3505,6 +3935,8 @@ async def save(session_id: str, body: SaveRequest, state: State) -> SavedTestVie
     # 사용자가 의도하지 않은 정의가 자산이 되고, 되돌릴 방법은 손편집뿐이다.
     #
     # 거절하되 **양쪽 길을 다 말한다** — 확정도 버리기도 사용자의 정당한 선택이다.
+    if _refind_open(w):
+        raise conflict(ErrorCode.DEFINITION_INVALID, REFIND_LOCK_MESSAGE)
     if w.rerecord is not None and not w.rerecord.settled:
         raise conflict(
             ErrorCode.DEFINITION_INVALID,

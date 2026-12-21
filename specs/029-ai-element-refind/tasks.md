@@ -69,12 +69,12 @@ description: "Task list for 029 실패한 자리에서 AI 로 요소 다시 찾�
 
 ### 세션·API
 
-- [ ] T025 [US1] 시작 거절 대표 테스트 — backend/tests/contract/test_refind_api.py: 마지막 결과의 실패 코드가 `STEP_FAILED` 인 Step 으로 `mode=refind` 를 요청하면 `DEFINITION_INVALID` (잡는 결함: 요소 찾기 실패가 아닌 Step 으로 세션이 열린다, FR-011)
-- [ ] T026 [US1] backend/src/itb/api/routes/sessions.py — `mode="refind"`·`refind_step_id` 수용, 서버측 검증(api-contract §1 표), 026 도착점 경로 재사용, `StepEditTransaction(scope=REFIND)`, 첫 턴 지시문, `summary_source` 에 `REFIND_MARK`. 지연 임포트(026 과 같은 방식)
-- [ ] T027 [US1] 같은 파일 — `POST /{id}/refind/accept`(적용 → 저장 → 트랜잭션 확정 → 이력, `history_saved`), 제안 있는 동안 다른 편집 요청 거절(FR-022), `refind_changed` 이벤트, `GET /{id}/refind/screenshot`
-- [ ] T028 [US1] backend/src/itb/api/routes/tests.py — `GET /{test_id}/last-pass/{step_id}.png`(step_id 패턴 검사, 없으면 404)
-- [ ] T029 [US1] 원칙 II 시간선 — backend/tests/test_principle_ii_timeline.py 에 refind 사례 1건(도착점 실행 동안 에이전트 태스크가 없다)
-- [ ] T030 [US1] 수락 → 이어서 실행 대표 테스트 — backend/tests/us_refind/test_accept.py (browser): sample-app 버튼 구조 변경으로 실패 → refind 세션(에이전트는 backend/tests/us_step_edit 의 에이전트 대역 방식을 먼저 확인해 그대로 따라 `refind_target` 호출) → 수락 → 그 Step 부터 실행 통과, 정의의 대상만 바뀜 (잡는 결함: 수락한 대상으로 재실행이 통과하지 않는다)
+- [X] T025 [US1] 시작 거절 대표 테스트 — backend/tests/contract/test_refind_api.py: 마지막 결과의 실패 코드가 `STEP_FAILED` 인 Step 으로 `mode=refind` 를 요청하면 `DEFINITION_INVALID` (잡는 결함: 요소 찾기 실패가 아닌 Step 으로 세션이 열린다, FR-011)
+- [X] T026 [US1] backend/src/itb/api/routes/sessions.py — `mode="refind"`·`refind_step_id` 수용, 서버측 검증(api-contract §1 표), 026 도착점 경로 재사용, `StepEditTransaction(scope=REFIND)`, 첫 턴 지시문, `summary_source` 에 `REFIND_MARK`. 지연 임포트(026 과 같은 방식)
+- [X] T027 [US1] 같은 파일 — `POST /{id}/refind/accept`(적용 → 저장 → 트랜잭션 확정 → 이력, `history_saved`), 제안 있는 동안 다른 편집 요청 거절(FR-022), `refind_changed` 이벤트, `GET /{id}/refind/screenshot`
+- [X] T028 [US1] backend/src/itb/api/routes/tests.py — `GET /{test_id}/last-pass/{step_id}.png`(step_id 패턴 검사, 없으면 404)
+- [X] T029 [US1] 원칙 II 시간선 — backend/tests/test_principle_ii_timeline.py 에 refind 사례 1건(도착점 실행 동안 에이전트 태스크가 없다)
+- [X] T030 [US1] 수락 → 이어서 실행 대표 테스트 — backend/tests/us_refind/test_accept.py (browser): sample-app 버튼 구조 변경으로 실패 → refind 세션(에이전트는 backend/tests/us_step_edit 의 에이전트 대역 방식을 먼저 확인해 그대로 따라 `refind_target` 호출) → 수락 → 그 Step 부터 실행 통과, 정의의 대상만 바뀜 (잡는 결함: 수락한 대상으로 재실행이 통과하지 않는다)
 
 ### 화면
 
@@ -93,11 +93,11 @@ description: "Task list for 029 실패한 자리에서 AI 로 요소 다시 찾�
 
 **Independent Test**: quickstart 「손으로 확인」 3번.
 
-- [ ] T037 [US2] 거절 원상 대표 테스트 — backend/tests/us_refind/test_reject.py (browser): 제안 후 거절 → 정의 파일 바이트 동일, 세션 PAUSED 도착점 (잡는 결함: 거절 후 정의가 달라진다, SC-003)
-- [ ] T038 [US2] backend/src/itb/api/routes/sessions.py — `POST /{id}/refind/reject`(제안 폐기 → 트랜잭션 버리기 → 도착점 유지, 제안 없어도 허용), 이벤트
+- [X] T037 [US2] 거절 원상 대표 테스트 — backend/tests/us_refind/test_reject.py (browser): 제안 후 거절 → 정의 파일 바이트 동일, 세션 PAUSED 도착점 (잡는 결함: 거절 후 정의가 달라진다, SC-003)
+- [X] T038 [US2] backend/src/itb/api/routes/sessions.py — `POST /{id}/refind/reject`(제안 폐기 → 트랜잭션 버리기 → 도착점 유지, 제안 없어도 허용), 이벤트
 - [ ] T039 [US2] AI 가 `report_blocked` 로 끝난 경우 화면 — frontend/src/components/workbench/RefindBar.tsx 에 사유와 「구간 다시 녹화」(016) 안내
 
-- [ ] T039a [US2] 세션 종료·AI 오류(호출 상한·키 없음·모델 오류)로 다시 찾기가 끝나면 거절과 같은 경로(제안 폐기 → 트랜잭션 버리기)로 처리하고 기존 오류 분류로 알린다 — backend/src/itb/api/routes/sessions.py. T037 파일에 세션 종료 사례 1건 추가 (FR-027)
+- [X] T039a [US2] 세션 종료·AI 오류(호출 상한·키 없음·모델 오류)로 다시 찾기가 끝나면 거절과 같은 경로(제안 폐기 → 트랜잭션 버리기)로 처리하고 기존 오류 분류로 알린다 — backend/src/itb/api/routes/sessions.py. T037 파일에 세션 종료 사례 1건 추가 (FR-027)
 
 ## Phase 6: User Story 4 — 같은 Step 이 자꾸 다시 찾기 대상이 되는지 안다 (P3)
 
@@ -105,11 +105,11 @@ description: "Task list for 029 실패한 자리에서 AI 로 요소 다시 찾�
 
 **Independent Test**: 수락 2회 후 편집 화면에 「다시 찾기 2회」와 기록 2건.
 
-- [ ] T040 [P] [US4] 이력 대표 테스트 — backend/tests/unit/test_refind_history.py: 손상 파일이 있어도 덧붙이기가 성공하고(`.bak` 이동) 50건을 넘지 않는다 (잡는 결함: 손상 이력이 수락을 막거나 무한히 커진다)
-- [ ] T041 [US4] backend/src/itb/storage/refind_history.py 신설 — `append(run_dir, entry)`·`read(run_dir)`(data-model §5). `itb.authoring` 을 가져오지 않는다. T027 의 수락이 호출
-- [ ] T042 [US4] backend/src/itb/api/routes/tests.py `GET /{test_id}/refind-history` (최신순, 없거나 손상이면 빈 목록)
+- [X] T040 [P] [US4] 이력 대표 테스트 — backend/tests/unit/test_refind_history.py: 손상 파일이 있어도 덧붙이기가 성공하고(`.bak` 이동) 50건을 넘지 않는다 (잡는 결함: 손상 이력이 수락을 막거나 무한히 커진다)
+- [X] T041 [US4] backend/src/itb/storage/refind_history.py 신설 — `append(run_dir, entry)`·`read(run_dir)`(data-model §5). `itb.authoring` 을 가져오지 않는다. T027 의 수락이 호출
+- [X] T042 [US4] backend/src/itb/api/routes/tests.py `GET /{test_id}/refind-history` (최신순, 없거나 손상이면 빈 목록)
 - [ ] T043 [US4] frontend/src/api/client.ts 조회 + frontend/src/components/workbench/StepDetail.tsx 에 「다시 찾기 N회」와 최근 5건(기록 없으면 숨김)
-- [ ] T044 [US4] 식별자 변경·휴지통이 `.runs/<ID>/` 아래 새 파일을 함께 옮기는지 확인 — 기존 backend/tests 의 이동 검사에 `refind-history.json`·`last-pass/` 를 대상 파일로 추가(새 테스트 파일 만들지 않음, FR-026)
+- [X] T044 [US4] 식별자 변경·휴지통이 `.runs/<ID>/` 아래 새 파일을 함께 옮기는지 확인 — 기존 backend/tests 의 이동 검사에 `refind-history.json`·`last-pass/` 를 대상 파일로 추가(새 테스트 파일 만들지 않음, FR-026)
 
 ## Phase 7: Polish & Cross-Cutting
 

@@ -10,7 +10,8 @@ API) · `SYSTEM_PROMPT`. 검증은 `BrowserToolbox` 메서드 첫머리 한 자�
 | `click` · `fill` · `select` · `hover` · `drag` · `upload` | 필수 |
 | `press` | `element_ref` 가 있으면 필수, 없으면 선택 |
 | `assert_condition` | 대상 요소가 있으면 필수, 없으면(주소·제목 검증) 선택 |
-| `navigate` · `close_tab` | 선택 |
+| `navigate` | 선택 |
+| `close_tab` | 받지 않음 — 화면 요소를 쓰지 않고 다시 찾기 대상도 아니다 |
 
 스키마 설명(모델이 읽는 말):
 
