@@ -1,4 +1,46 @@
 <!--
+Sync Impact Report — Amendment 2026-12-21
+=========================================
+Version change: 1.1.0 → 1.2.0
+Bump rationale: MINOR — Quality Gates 3 and 4 redefined and Gate 6 added. No principle (I-V) was
+                changed; the NON-NEGOTIABLE principles I and II are untouched.
+
+Motivation: Test volume and run time had become the development bottleneck. Measured 2026-12-21:
+            backend 3,651 tests (~8 min parallel), frontend 373 tests (~80 s); unit tests are 57% of
+            the backend count but 5% of its time; 41 test files inspect source text. Running the
+            full suite before every commit made a small change cost ~10 minutes, mostly on layers
+            the change cannot affect. Gate 3 set only a floor on tests, and Gate 4 allowed removal
+            only of "genuinely obsolete" tests, so redundant or implementation-coupled tests had no
+            way out. External evidence (verified against the papers):
+              - arXiv 2611.21797 §5.1 — agent-written suites reach coverage through volume; per test,
+                Claude Code covers 2.2 lines vs 8.5 for humans (Table 3: 0.33 vs 8.40 mutants killed
+                per test).
+              - arXiv 2612.03253 §4.8 — select tests by change impact; tests check what a module does,
+                not its internals; a test a broader one covers is removed.
+            Full rationale: docs/proposals/2026-12-21-constitution-test-economy.md
+
+Approved by: project maintainer, 2026-12-21.
+
+Modified sections:
+  - Quality Gate 3 (Tests) — added the Test economy rules. Minimums (unit tests for Recorder,
+    Runner state machine, Generator; one end-to-end scenario per user-facing flow) unchanged.
+  - Quality Gate 4 renamed "No disabled tests" → "No hidden failures". Kept: no deleting,
+    skipping or weakening a test to make a failing build pass. Added: removal or merge of
+    redundant, implementation-coupled or vacuous tests, with the reason in the commit.
+
+Added sections:
+  - Quality Gate 6 (Proportional test runs)
+
+Removed sections: none
+
+Unchanged: Principles I-V (including the NON-NEGOTIABLE marks on I and II), Gates 1, 2, 5,
+           Technology & Security Constraints, Governance.
+
+Follow-up (not part of this commit):
+  - docs/DEVELOPMENT.md: "커밋 전 — 전량" → affected tests during development, full suite in CI.
+
+Prior report (Amendment 2026-09-03) follows.
+
 Sync Impact Report — Amendment 2026-09-03
 =========================================
 Version change: 1.0.0 → 1.1.0
@@ -222,14 +264,31 @@ Two hand-maintained copies of the schema are a Principle I violation.
    the replay path MUST include explicit evidence that no LLM call is reachable from it.
 2. **Round-trip integrity** — for any change to the Step DSL, Recorder, or Generator:
    record → store → replay in-product → export → run exported test, all produce consistent results.
-3. **Tests** — automated tests accompany the change. The product is a testing tool; shipping it
-   without its own tests is not acceptable. Recorder, Runner state machine, and Generator each
-   require tests at the unit level, plus at least one end-to-end scenario per user-facing flow.
-4. **No disabled tests** — a test MUST NOT be deleted, skipped, or weakened to make a build pass.
-   A genuinely obsolete test is removed with its reason recorded.
+3. **Tests** — automated tests accompany the change, sized to the behavior it adds — not to the
+   code it touches. The product is a testing tool; shipping it without its own tests is not
+   acceptable. Recorder, Runner state machine, and Generator each require tests at the unit level,
+   plus at least one end-to-end scenario per user-facing flow.
+   **Test economy** — a test earns its place by the defect it would catch:
+   - It verifies observable behavior (API, DSL, screen, stored asset), not internal structure. A
+     test that inspects source text is allowed only to enforce a principle (e.g. no LLM on the
+     replay path, no `execute_javascript` tool), and states which.
+   - One acceptance scenario gets one representative test; cases are added only for distinct
+     boundaries.
+   - A rule is verified at one layer — the outermost one where it is observable — unless two
+     copies of the rule exist (e.g. server and screen), in which case each copy is verified.
+   - Each new test can name the defect it catches. If removing the implementation would leave it
+     passing, it is not added.
+4. **No hidden failures** — a test MUST NOT be deleted, skipped, or weakened to make a failing
+   build pass. A test MAY be removed or merged when it is redundant (a broader test covers the
+   same behavior), coupled to implementation rather than behavior, or vacuous; the commit records
+   which of the three applies. Removal MUST NOT reduce the minimums in Gate 3.
 5. **Success-metric awareness** — changes affecting the flows measured in PRD §18
    (test creation, NL conversion, replay, takeover recovery) note their expected effect on those
    metrics.
+6. **Proportional test runs** — during development, run the tests the change can affect. The full
+   suite runs before merge to `main` (CI). Timing-sensitive and capacity tests run in their own
+   job and need not run locally on every change. A post-merge failure is fixed or reverted first,
+   before new work proceeds.
 
 **Simplicity**: Prefer the simplest design that satisfies the principles. Complexity that is not
 required by a principle or a stated requirement MUST be justified in the plan or removed.
@@ -291,4 +350,4 @@ decision, not a third deferral.
   release-gate item from the Incremental delivery rule is outstanding, the product is not shipped.
   This is the check that makes a satisfaction deadline meaningful rather than indefinite.
 
-**Version**: 1.1.0 | **Ratified**: 2026-09-03 | **Last Amended**: 2026-09-03
+**Version**: 1.2.0 | **Ratified**: 2026-09-03 | **Last Amended**: 2026-12-21
