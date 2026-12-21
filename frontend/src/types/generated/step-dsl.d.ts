@@ -53,9 +53,11 @@ export type Steps = [
 export type Author = "human" | "ai";
 export type FrameUrl = string | null;
 export type Id1 = string;
+export type Intent = string | null;
 export type Label = string;
 export type Tab = number;
 export type AccessibleName = string | null;
+export type Context = string | null;
 /**
  * 기록 시점 검증 결과. research R4 실측으로 ``AMBIGUOUS`` 가 추가됐다.
  */
@@ -70,6 +72,7 @@ export type Type = "click";
 export type Author1 = "human" | "ai";
 export type FrameUrl1 = string | null;
 export type Id2 = string;
+export type Intent1 = string | null;
 export type Label1 = string;
 export type Tab1 = number;
 export type TimeoutMs1 = number;
@@ -78,6 +81,7 @@ export type Value2 = string;
 export type Author2 = "human" | "ai";
 export type FrameUrl2 = string | null;
 export type Id3 = string;
+export type Intent2 = string | null;
 export type Label2 = string;
 export type Tab2 = number;
 export type TimeoutMs2 = number;
@@ -86,6 +90,7 @@ export type Value3 = string;
 export type Author3 = "human" | "ai";
 export type FrameUrl3 = string | null;
 export type Id4 = string;
+export type Intent3 = string | null;
 export type Label3 = string;
 export type Tab3 = number;
 export type TimeoutMs3 = number;
@@ -97,6 +102,7 @@ export type Value4 = string | null;
 export type Author4 = "human" | "ai";
 export type FrameUrl4 = string | null;
 export type Id5 = string;
+export type Intent4 = string | null;
 export type Label4 = string;
 export type Observed = string;
 export type RecordedAt = string;
@@ -107,6 +113,7 @@ export type Type4 = "assertion";
 export type Author5 = "human" | "ai";
 export type FrameUrl5 = string | null;
 export type Id6 = string;
+export type Intent5 = string | null;
 export type Label5 = string;
 export type Tab5 = number;
 export type TimeoutMs5 = number;
@@ -114,6 +121,7 @@ export type Type5 = "close_tab";
 export type Author6 = "human" | "ai";
 export type FrameUrl6 = string | null;
 export type Id7 = string;
+export type Intent6 = string | null;
 export type Label6 = string;
 export type Tab6 = number;
 export type TimeoutMs6 = number;
@@ -121,6 +129,7 @@ export type Type6 = "hover";
 export type Author7 = "human" | "ai";
 export type FrameUrl7 = string | null;
 export type Id8 = string;
+export type Intent7 = string | null;
 export type Label7 = string;
 export type Tab7 = number;
 export type TimeoutMs7 = number;
@@ -129,6 +138,7 @@ export type Author8 = "human" | "ai";
 export type FileName = string;
 export type FrameUrl8 = string | null;
 export type Id9 = string;
+export type Intent8 = string | null;
 export type Label8 = string;
 export type Tab8 = number;
 export type TimeoutMs8 = number;
@@ -136,6 +146,7 @@ export type Type8 = "upload";
 export type Author9 = "human" | "ai";
 export type FrameUrl9 = string | null;
 export type Id10 = string;
+export type Intent9 = string | null;
 /**
  * 키 입력 Step 이 누를 수 있는 키 (023 FR-052·FR-053).
  *
@@ -218,6 +229,7 @@ export interface ClickStep {
   author: Author;
   frame_url: FrameUrl;
   id: Id1;
+  intent?: Intent;
   label: Label;
   tab: Tab;
   target: TargetLocator;
@@ -232,6 +244,7 @@ export interface ClickStep {
  */
 export interface TargetLocator {
   accessible_name: AccessibleName;
+  context?: Context;
   css: Candidate | null;
   label: Candidate | null;
   role: Role;
@@ -260,6 +273,7 @@ export interface FillStep {
   author: Author1;
   frame_url: FrameUrl1;
   id: Id2;
+  intent?: Intent1;
   label: Label1;
   tab: Tab1;
   target: TargetLocator;
@@ -271,6 +285,7 @@ export interface SelectStep {
   author: Author2;
   frame_url: FrameUrl2;
   id: Id3;
+  intent?: Intent2;
   label: Label2;
   tab: Tab2;
   target: TargetLocator;
@@ -282,6 +297,7 @@ export interface NavigateStep {
   author: Author3;
   frame_url: FrameUrl3;
   id: Id4;
+  intent?: Intent3;
   label: Label3;
   tab: Tab3;
   timeout_ms: TimeoutMs3;
@@ -293,6 +309,7 @@ export interface AssertionStep {
   author: Author4;
   frame_url: FrameUrl4;
   id: Id5;
+  intent?: Intent4;
   label: Label4;
   mismatch: AuthoringMismatch | null;
   tab: Tab4;
@@ -343,6 +360,7 @@ export interface CloseTabStep {
   author: Author5;
   frame_url: FrameUrl5;
   id: Id6;
+  intent?: Intent5;
   label: Label5;
   tab: Tab5;
   timeout_ms: TimeoutMs5;
@@ -359,6 +377,7 @@ export interface HoverStep {
   author: Author6;
   frame_url: FrameUrl6;
   id: Id7;
+  intent?: Intent6;
   label: Label6;
   tab: Tab6;
   target: TargetLocator;
@@ -376,6 +395,7 @@ export interface DragStep {
   drop_target: TargetLocator;
   frame_url: FrameUrl7;
   id: Id8;
+  intent?: Intent7;
   label: Label7;
   tab: Tab7;
   target: TargetLocator;
@@ -405,6 +425,7 @@ export interface UploadStep {
   file_name: FileName;
   frame_url: FrameUrl8;
   id: Id9;
+  intent?: Intent8;
   label: Label8;
   tab: Tab8;
   target: TargetLocator;
@@ -438,6 +459,7 @@ export interface PressStep {
   author: Author9;
   frame_url: FrameUrl9;
   id: Id10;
+  intent?: Intent9;
   key: PressKey;
   label: Label9;
   tab: Tab9;

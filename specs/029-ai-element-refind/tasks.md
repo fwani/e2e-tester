@@ -17,18 +17,18 @@ description: "Task list for 029 실패한 자리에서 AI 로 요소 다시 찾�
 
 ## Phase 1: Setup
 
-- [ ] T001 026 결함 수정 — `summary_source`(step_edit 경로)가 `mark=STEP_EDIT_MARK` 를 넘기도록 backend/src/itb/api/routes/sessions.py 를 고치고, backend/tests/unit/test_definition_summary.py 에 「step_edit 요약의 대상 줄 표시가 STEP_EDIT_MARK 다」 사례 1건을 더한다. 별도 `fix(step-edit)` 커밋 (research R9)
+- [X] T001 026 결함 수정 — `summary_source`(step_edit 경로)가 `mark=STEP_EDIT_MARK` 를 넘기도록 backend/src/itb/api/routes/sessions.py 를 고치고, backend/tests/unit/test_definition_summary.py 에 「step_edit 요약의 대상 줄 표시가 STEP_EDIT_MARK 다」 사례 1건을 더한다. 별도 `fix(step-edit)` 커밋 (research R9)
 
 ## Phase 2: Foundational (모든 스토리의 전제)
 
 **Purpose**: 정의 형식의 부가 필드 두 개. US3 의 기록과 US1 의 맥락이 모두 이것을 쓴다.
 
-- [ ] T002 [P] 하위 호환 대표 테스트 — backend/tests/unit/test_intent_fields.py: ① 이 기능 이전 형식의 정의(필드 없음)를 읽고 다시 저장하면 바이트가 같다 ② `intent`·`context` 가 있는 정의가 왕복된다 ③ 줄바꿈·201자 `intent` 는 거절 (잡는 결함: 옛 정의가 읽히지 않거나 다시 저장하면 파일이 바뀐다)
-- [ ] T003 `_StepBase.intent: str | None` (1~200자, 줄바꿈 금지, 공백만이면 None) 를 backend/src/itb/domain/step.py 에 추가. docstring 에 「실행기는 읽지 않는다」 명시
-- [ ] T004 `TargetLocator.context: str | None` (1~120자, 줄바꿈 금지) 를 backend/src/itb/domain/locator.py 에 추가. `any_candidate_present`·`usable_candidate_count` 에 넣지 않는다
-- [ ] T005 정의 직렬화가 `None` 인 새 두 필드를 쓰지 않는지 확인하고, 쓴다면 두 필드만 생략하도록 저장 경로(backend/src/itb/storage/ 의 정의 직렬화)를 고친다 (dsl-contract §1 확인 필요 항목). T002 ① 통과
-- [ ] T006 실행기 격리 구조 검사 — backend/tests/unit/test_mismatch_isolation.py 와 같은 방식으로 backend/tests/unit/test_intent_isolation.py: backend/src/itb/execution/step_executor.py·backend/src/itb/locator/strategy.py 에 `intent`·`context` 이름이 없다 (잡는 결함: 실행기가 부가 정보를 읽어 재실행 결과가 달라진다, SC-007)
-- [ ] T007 스키마·타입 재생성 — `uv run python -m itb.schema.export` 로 backend/schema/*.schema.json, `npm run gen:types` 로 frontend/src/types/generated/*.d.ts. `--check` 통과
+- [X] T002 [P] 하위 호환 대표 테스트 — backend/tests/unit/test_intent_fields.py: ① 이 기능 이전 형식의 정의(필드 없음)를 읽고 다시 저장하면 바이트가 같다 ② `intent`·`context` 가 있는 정의가 왕복된다 ③ 줄바꿈·201자 `intent` 는 거절 (잡는 결함: 옛 정의가 읽히지 않거나 다시 저장하면 파일이 바뀐다)
+- [X] T003 `_StepBase.intent: str | None` (1~200자, 줄바꿈 금지, 공백만이면 None) 를 backend/src/itb/domain/step.py 에 추가. docstring 에 「실행기는 읽지 않는다」 명시
+- [X] T004 `TargetLocator.context: str | None` (1~120자, 줄바꿈 금지) 를 backend/src/itb/domain/locator.py 에 추가. `any_candidate_present`·`usable_candidate_count` 에 넣지 않는다
+- [X] T005 정의 직렬화가 `None` 인 새 두 필드를 쓰지 않는지 확인하고, 쓴다면 두 필드만 생략하도록 저장 경로(backend/src/itb/storage/ 의 정의 직렬화)를 고친다 (dsl-contract §1 확인 필요 항목). T002 ① 통과
+- [X] T006 실행기 격리 구조 검사 — backend/tests/unit/test_mismatch_isolation.py 와 같은 방식으로 backend/tests/unit/test_intent_isolation.py: backend/src/itb/execution/step_executor.py·backend/src/itb/locator/strategy.py 에 `intent`·`context` 이름이 없다 (잡는 결함: 실행기가 부가 정보를 읽어 재실행 결과가 달라진다, SC-007)
+- [X] T007 스키마·타입 재생성 — `uv run python -m itb.schema.export` 로 backend/schema/*.schema.json, `npm run gen:types` 로 frontend/src/types/generated/*.d.ts. `--check` 통과
 
 **Checkpoint**: 정의가 두 필드를 담을 수 있고, 실행은 영향받지 않는다.
 
