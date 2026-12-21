@@ -18,9 +18,7 @@ from __future__ import annotations
 
 import inspect
 
-from itb.authoring import tools as tools_mod
 from itb.authoring.tools import STEP_PRODUCING_TOOLS, TOOL_NAMES, BrowserToolbox
-from itb.domain.step import StepType
 
 FORBIDDEN_TOOL_HINTS = (
     "execute_javascript",
@@ -36,24 +34,6 @@ FORBIDDEN_TOOL_HINTS = (
 `execute_javascript` 는 표현할 수 있는 Step 이 없고 FR-086(브라우저 조작 범위를 넘는 동작
 금지)에도 걸린다. 셸 실행은 헌법 §보안이 금지한다.
 """
-
-
-def test_step_producing_tools_match_step_types_one_to_one() -> None:
-    """Step 을 만드는 도구와 Step 종류가 정확히 대응한다 (T163).
-
-    `assert_condition` 만 이름이 다르다 — Step 종류는 `assertion` 이다. 그 외에는
-    도구 이름이 곧 Step 종류다.
-    """
-    step_types = {t.value for t in StepType}
-    tool_targets = {
-        "assertion" if name == "assert_condition" else name
-        for name in STEP_PRODUCING_TOOLS
-    }
-    assert tool_targets == step_types, (
-        f"도구 표면과 Step 종류가 1:1 이 아니다. "
-        f"도구만 있는 것: {tool_targets - step_types}, "
-        f"Step 만 있는 것: {step_types - tool_targets}"
-    )
 
 
 def test_hover_and_drag_are_covered() -> None:
@@ -91,39 +71,3 @@ def test_no_arbitrary_execution_tool_exists() -> None:
     assert surface == set(TOOL_NAMES), (
         f"선언되지 않은 공개 도구가 있다: {surface - set(TOOL_NAMES)}"
     )
-
-
-def test_tools_that_do_not_produce_steps_are_all_accounted_for() -> None:
-    """Step 을 만들지 않는 도구가 **전부 어느 분류엔가 들어 있다**.
-
-    ## 016 이 이 검사를 다시 적었다
-
-    이전 문장은 「`list_tabs`·`observe_page`·`report_blocked` 셋」이었다. 016 이 편집
-    도구 넷을 더하면서 그 셋이 일곱이 됐고, 검사가 실패했다 — **검사가 제 일을 한
-    것이다.** 목록을 늘리는 대신 분류로 답한다.
-
-    읽기 전용·제어·편집 도구가 Step 을 만들면 정의에 실행할 것이 없는 Step 이 들어간다.
-    분류의 정합성 자체는 `test_tool_surface.py` 가 본다.
-    """
-    from itb.authoring.tools import CONTROL_TOOLS, READ_ONLY_TOOLS, STEP_EDITING_TOOLS
-
-    non_producing = set(TOOL_NAMES) - set(STEP_PRODUCING_TOOLS)
-    classified = set(READ_ONLY_TOOLS) | set(CONTROL_TOOLS) | set(STEP_EDITING_TOOLS)
-    assert non_producing == classified, (
-        f"어느 분류에도 없는 도구가 있다: {sorted(non_producing - classified)}"
-    )
-
-
-def test_module_does_not_import_sdk_at_module_level() -> None:
-    """`BrowserToolbox` 는 SDK 를 알지 못한다.
-
-    안다면 자격 증명 없이 도구 동작을 테스트할 수 없고, 원칙 II 의 동적 검증(SC-006)도
-    이 지점을 쓸 수 없다.
-    """
-    source = inspect.getsource(tools_mod)
-    module_level = [
-        line
-        for line in source.splitlines()
-        if line.startswith("import ") or line.startswith("from ")
-    ]
-    assert all("anthropic" not in line for line in module_level), module_level

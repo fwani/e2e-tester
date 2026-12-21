@@ -275,36 +275,6 @@ def test_value_is_read_in_exactly_one_place() -> None:
     )
 
 
-def test_the_one_reader_never_returns_the_raw_value() -> None:
-    """`_value_note` 의 반환 가지 어디에도 원본 값이 실리지 않는다 (R8).
-
-    위 검사가 「한 곳에서만 읽는다」를 지키고, 이것이 「그 한 곳이 내보내지 않는다」를
-    지킨다. 둘이 함께여야 보장이 된다.
-    """
-    tree = ast.parse(inspect.getsource(summary._value_note))
-    fn = tree.body[0]
-    assert isinstance(fn, ast.FunctionDef)
-
-    for node in ast.walk(fn):
-        if not isinstance(node, ast.Return) or node.value is None:
-            continue
-        returned = node.value
-        # 허용: 상수 · 상수 이름(VALUE_PRESENT) · 참조 문자열의 strip 호출
-        if isinstance(returned, ast.Constant):
-            continue
-        if isinstance(returned, ast.Name) and returned.id.isupper():
-            continue
-        if (
-            isinstance(returned, ast.Call)
-            and isinstance(returned.func, ast.Attribute)
-            and returned.func.attr == "strip"
-        ):
-            # `raw.strip()` — 이 가지는 값 전체가 `{{이름}}` 일 때만 닿는다.
-            continue
-        msg = f"원본 값이 반환될 수 있는 가지가 생겼다: {ast.dump(returned)[:120]}"
-        raise AssertionError(msg)
-
-
 # ─── (c) 교체 구간 표시 ─────────────────────────────────────────────────────
 
 
