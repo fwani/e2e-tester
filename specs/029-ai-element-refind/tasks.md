@@ -117,7 +117,7 @@ description: "Task list for 029 실패한 자리에서 AI 로 요소 다시 찾�
 - [X] T045a SC-002 수동 측정 — fixtures/sample-app 에서 문구는 그대로 두고 구조만 바꾼 표본 10건을 만들어 실제 AI 키로 다시 찾기를 돌리고, 첫 제안 정확도를 specs/029-ai-element-refind/quickstart.md 「측정 기록」 절에 남긴다(키가 없으면 미측정으로 기록)
 - [X] T046 [P] docs/DEVELOPMENT.md 도구 표면 목록에 `refind_target`·`intent` 반영
 - [X] T047 `uv run lint-imports`(execution-no-llm 포함 계약 유지), `uv run ruff check`·`ruff format --check`(바꾼 파일), `npx tsc --noEmit`, `uv run python -m itb.schema.export --check`
-- [ ] T048 전량 실행 — `backend/scripts/test-backend.sh`, `cd frontend && npx vitest run`. 기존 실패(AS-009/025/037/046, ScreenSweep 2건, ruff E501 2건) 외 새 실패 없음을 확인하고 결과를 커밋 메시지에 기록 (Gate 4·6)
+- [X] T048 전량 실행 — `backend/scripts/test-backend.sh`, `cd frontend && npx vitest run`. 기존 실패(AS-009/025/037/046, ScreenSweep 2건, ruff E501 2건) 외 새 실패 없음을 확인하고 결과를 커밋 메시지에 기록 (Gate 4·6)
 
 ## Dependencies & Execution Order
 
