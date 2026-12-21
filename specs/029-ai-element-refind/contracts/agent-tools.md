@@ -44,9 +44,11 @@ API) · `SYSTEM_PROMPT`. 검증은 `BrowserToolbox` 메서드 첫머리 한 자�
 
 동작:
 1. `element_ref` 를 살아 있는 페이지 요소로 해석 → 녹화와 같은 경로로 후보 수집·검증(`build_unverified` + 검증).
-2. `usable_candidate_count() == 0` 이면 거절(FR-017):
+2. 지목한 요소가 대상 Step 의 탭(`tab`)이 아니면 거절:
+   `{"error": "이 Step 은 탭 N 에서 기록됐습니다. 같은 탭의 요소를 고르세요 — 다른 탭으로 옮기는 것은 다시 찾기가 아닙니다."}`
+3. `usable_candidate_count() == 0` 이면 거절(FR-017):
    `{"error": "그 요소는 확실히 다시 찾을 수 있는 후보가 없습니다(모두 여러 요소에 걸리거나 검증 실패). 다른 요소를 고르거나 report_blocked 로 알리세요."}`
-3. 통과하면 제안을 만들고(data-model §3) `refind_changed` 이벤트를 보낸다. 반환: `{"proposed": true, "description": "..."}`.
+4. 통과하면 제안을 만들고(data-model §3) `refind_changed` 이벤트를 보낸다. 반환: `{"proposed": true, "description": "..."}`.
    `reason` 은 대화에 보이고 이력에는 저장하지 않는다.
 
 대상 Step 은 세션이 정한다 — 인자로 받지 않는다. 그래서 다른 Step 을 바꿀 길이 없다 (FR-014).

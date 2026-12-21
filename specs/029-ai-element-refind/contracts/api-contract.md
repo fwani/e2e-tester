@@ -8,7 +8,8 @@
 {
   "test_id": "t-0001",
   "mode": "refind",            // 새 모드
-  "refind_step_id": "step-03"  // 다시 찾을 Step 하나
+  "refind_step_id": "step-03", // 다시 찾을 Step 하나
+  "refind_origin": "run"       // run | result — 이력의 시작 위치 (FR-024)
 }
 ```
 
@@ -91,7 +92,7 @@
 ## §6 이력 — `GET /api/tests/{test_id}/refind-history`
 
 ```jsonc
-{ "entries": [ { "at": "...", "step_id": "...", "slot": "...", "old_description": "...", "new_description": "..." } ] }
+{ "entries": [ { "at": "...", "step_id": "...", "slot": "...", "origin": "run", "old_description": "...", "new_description": "..." } ] }
 ```
 
 최신순. 파일이 없거나 손상이면 빈 목록.

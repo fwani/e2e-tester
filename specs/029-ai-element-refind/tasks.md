@@ -64,7 +64,7 @@ description: "Task list for 029 실패한 자리에서 AI 로 요소 다시 찾�
 - [ ] T020 [US1] backend/src/itb/authoring/summary.py 에 `REFIND_MARK = "◀ 다시 찾을 Step"` 과 대상 줄 아래 의도·요소 맥락·옛 대상 묘사·실패(스크러버 거친 문장) 추가 (agent-tools §4). backend/tests/unit/test_definition_summary.py 에 민감 값 사례 1건(값이 맥락에 나타나지 않는다, SC-008)
 - [ ] T021 [US1] backend/src/itb/authoring/refind.py 신설 — `RefindProposal`(data-model §3), 대상 Step 에서 실패 slot 결정, 제안 만들기(`usable_candidate_count() >= 1` 검사), 수락 시 적용(`apply_repick`)·이력 항목 생성. 언어모델을 가져오지 않는다
 - [ ] T022 [US1] `refind_target` 대표 테스트 — backend/tests/unit/test_agent_tools.py 에 2건: ① 후보 0개면 거절하고 제안 없음 ② refind 모드에서 `click` 이 거절되고 정의가 바뀌지 않는다 (잡는 결함: 다른 Step·Step 생성으로 범위를 벗어난다, FR-014·FR-017)
-- [ ] T023 [US1] backend/src/itb/authoring/tools.py — `refind_target(element_ref, reason)` 메서드·`TOOL_SCHEMAS`·`build_tools` 래퍼, refind 모드의 도구 집합 제한과 거절문(agent-tools §2·§3), 다른 모드의 `refind_target` 거절. backend/tests/unit/test_tool_surface.py 의 도구 분류에 새 도구 반영
+- [ ] T023 [US1] backend/src/itb/authoring/tools.py — `refind_target(element_ref, reason)` 메서드·`TOOL_SCHEMAS`·`build_tools` 래퍼, refind 모드의 도구 집합 제한과 거절문(agent-tools §2·§3, 탭 불일치 거절 포함), 다른 모드의 `refind_target` 거절. backend/tests/unit/test_tool_surface.py 의 도구 분류에 새 도구 반영
 - [ ] T024 [US1] backend/src/itb/authoring/agent.py `SYSTEM_PROMPT` 다시 찾기 지침(agent-tools §5 둘째 항목)
 
 ### 세션·API
@@ -74,14 +74,14 @@ description: "Task list for 029 실패한 자리에서 AI 로 요소 다시 찾�
 - [ ] T027 [US1] 같은 파일 — `POST /{id}/refind/accept`(적용 → 저장 → 트랜잭션 확정 → 이력, `history_saved`), 제안 있는 동안 다른 편집 요청 거절(FR-022), `refind_changed` 이벤트, `GET /{id}/refind/screenshot`
 - [ ] T028 [US1] backend/src/itb/api/routes/tests.py — `GET /{test_id}/last-pass/{step_id}.png`(step_id 패턴 검사, 없으면 404)
 - [ ] T029 [US1] 원칙 II 시간선 — backend/tests/test_principle_ii_timeline.py 에 refind 사례 1건(도착점 실행 동안 에이전트 태스크가 없다)
-- [ ] T030 [US1] 수락 → 이어서 실행 대표 테스트 — backend/tests/us_refind/test_accept.py (browser): sample-app 버튼 구조 변경으로 실패 → refind 세션(에이전트는 기존 us_step_edit 테스트처럼 스크립트 드라이버로 `refind_target` 호출) → 수락 → 그 Step 부터 실행 통과, 정의의 대상만 바뀜 (잡는 결함: 수락한 대상으로 재실행이 통과하지 않는다)
+- [ ] T030 [US1] 수락 → 이어서 실행 대표 테스트 — backend/tests/us_refind/test_accept.py (browser): sample-app 버튼 구조 변경으로 실패 → refind 세션(에이전트는 backend/tests/us_step_edit 의 에이전트 대역 방식을 먼저 확인해 그대로 따라 `refind_target` 호출) → 수락 → 그 Step 부터 실행 통과, 정의의 대상만 바뀜 (잡는 결함: 수락한 대상으로 재실행이 통과하지 않는다)
 
 ### 화면
 
 - [ ] T031 [US1] frontend/src/lib/actions.ts·frontend/src/lib/capabilities.ts — `ai.refind`·`ai.refindAccept`·`ai.refindReject` 등록, 모든 국면 셀과 잠김 사유(ui-contract §1)
-- [ ] T032 [US1] frontend/src/api/client.ts·frontend/src/api/ws.ts — 세션 생성 `mode:"refind"`, accept/reject, `refind_changed`
+- [ ] T032 [US1] frontend/src/api/client.ts·frontend/src/api/ws.ts — 세션 생성 `mode:"refind"`·`refind_origin`, accept/reject, `refind_changed`
 - [ ] T033 [US1] frontend/src/pages/SessionScreen.tsx — 실패 안내에 입구(기존 선택지 옆, 실패 코드로 잠김), 다시 찾기 상태 소유, frontend/src/components/workbench/Workbench.tsx props 통과
-- [ ] T034 [US1] frontend/src/components/workbench/RefindBar.tsx 신설(StepEditBar 와 같은 자리·모양) + 제안 비교 패널(옛/새 묘사·후보·화면, 수락·거절). 클래스는 frontend/src/theme/workspace.css 정본에 선언
+- [ ] T034 [US1] frontend/src/components/workbench/RefindBar.tsx 신설(StepEditBar 와 같은 자리·모양) + 제안 비교 패널(옛/새 묘사·후보·화면, 수락·거절). 의도 없는 Step 의 안내 문구(ui-contract §3) 포함. 클래스는 frontend/src/theme/workspace.css 정본에 선언
 - [ ] T035 [US1] frontend/src/pages/ResultView.tsx 실패 Step 조언 자리에 입구(검증 Step 포함, FR-010)
 - [ ] T036 [US1] vitest 1건 frontend/tests/RefindFlow.test.tsx — ① 요소 찾기 실패면 입구가 기존 선택지 옆에 열리고, 다른 실패면 잠김 사유가 보인다 ② `refind_changed` 제안 이벤트가 패널의 수락 버튼까지 닿는다 (잡는 결함: 기존 선택지 변경·배선 누락, SC-009)
 
@@ -96,6 +96,8 @@ description: "Task list for 029 실패한 자리에서 AI 로 요소 다시 찾�
 - [ ] T037 [US2] 거절 원상 대표 테스트 — backend/tests/us_refind/test_reject.py (browser): 제안 후 거절 → 정의 파일 바이트 동일, 세션 PAUSED 도착점 (잡는 결함: 거절 후 정의가 달라진다, SC-003)
 - [ ] T038 [US2] backend/src/itb/api/routes/sessions.py — `POST /{id}/refind/reject`(제안 폐기 → 트랜잭션 버리기 → 도착점 유지, 제안 없어도 허용), 이벤트
 - [ ] T039 [US2] AI 가 `report_blocked` 로 끝난 경우 화면 — frontend/src/components/workbench/RefindBar.tsx 에 사유와 「구간 다시 녹화」(016) 안내
+
+- [ ] T039a [US2] 세션 종료·AI 오류(호출 상한·키 없음·모델 오류)로 다시 찾기가 끝나면 거절과 같은 경로(제안 폐기 → 트랜잭션 버리기)로 처리하고 기존 오류 분류로 알린다 — backend/src/itb/api/routes/sessions.py. T037 파일에 세션 종료 사례 1건 추가 (FR-027)
 
 ## Phase 6: User Story 4 — 같은 Step 이 자꾸 다시 찾기 대상이 되는지 안다 (P3)
 
@@ -112,6 +114,7 @@ description: "Task list for 029 실패한 자리에서 AI 로 요소 다시 찾�
 ## Phase 7: Polish & Cross-Cutting
 
 - [ ] T045 [P] README 변경 사항 — 의도·다시 찾기 소개, 상위 호환 한계(옛 ITB 가 새 필드가 있는 정의를 거절) (Gate 5)
+- [ ] T045a SC-002 수동 측정 — fixtures/sample-app 에서 문구는 그대로 두고 구조만 바꾼 표본 10건을 만들어 실제 AI 키로 다시 찾기를 돌리고, 첫 제안 정확도를 specs/029-ai-element-refind/quickstart.md 「측정 기록」 절에 남긴다(키가 없으면 미측정으로 기록)
 - [ ] T046 [P] docs/DEVELOPMENT.md 도구 표면 목록에 `refind_target`·`intent` 반영
 - [ ] T047 `uv run lint-imports`(execution-no-llm 포함 계약 유지), `uv run ruff check`·`ruff format --check`(바꾼 파일), `npx tsc --noEmit`, `uv run python -m itb.schema.export --check`
 - [ ] T048 전량 실행 — `backend/scripts/test-backend.sh`, `cd frontend && npx vitest run`. 기존 실패(AS-009/025/037/046, ScreenSweep 2건, ruff E501 2건) 외 새 실패 없음을 확인하고 결과를 커밋 메시지에 기록 (Gate 4·6)
