@@ -1982,17 +1982,18 @@ def _build_agent(work: SessionWork, state: AppState) -> None:
         # 016 의 `range_ids` 가 「교체 대상」을 표시하던 자리이며, 새 통로를 만들지
         # 않는다 — 경로마다 AI 가 아는 것이 다르면 사용자는 어느 경로에서 무엇을 말할
         # 수 있는지 예측하지 못한다 (016 FR-005 가 세운 규칙).
-        summary_source=lambda: _refind_brief(work) + build_definition_summary(
-            work.steps,
-            **_summary_marks(work),
-            # 025 research R6 — **계획이 붙을 때만 좁힌다.** 계획이 없는 세션은 016 이
-            # 실측으로 정한 16KB 를 그대로 쓴다. 무조건 줄이면 025 와 아무 상관 없는
-            # 경로에서 016 이 피하려던 축약이 되살아난다.
-            budget=(
-                STEPS_BUDGET_WITH_PLAN
-                if work.work_plan is not None
-                else DEFAULT_SUMMARY_BUDGET
-            ),
+        summary_source=lambda: (
+            _refind_brief(work)
+            + build_definition_summary(
+                work.steps,
+                **_summary_marks(work),
+                # 025 research R6 — **계획이 붙을 때만 좁힌다.** 계획이 없는 세션은 016 이
+                # 실측으로 정한 16KB 를 그대로 쓴다. 무조건 줄이면 025 와 아무 상관 없는
+                # 경로에서 016 이 피하려던 축약이 되살아난다.
+                budget=(
+                    STEPS_BUDGET_WITH_PLAN if work.work_plan is not None else DEFAULT_SUMMARY_BUDGET
+                ),
+            )
         ),
     )
 

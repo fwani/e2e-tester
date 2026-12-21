@@ -480,8 +480,7 @@ INTENT_MISSING = (
     "(예: 「검색 조건을 초기화한다」)."
 )
 INTENT_MALFORMED = (
-    f"intent 는 줄바꿈 없는 {INTENT_MAX_CHARS}자 이하 한 문장이어야 합니다. "
-    "줄여서 다시 호출하세요."
+    f"intent 는 줄바꿈 없는 {INTENT_MAX_CHARS}자 이하 한 문장이어야 합니다. 줄여서 다시 호출하세요."
 )
 
 STOP_NOTICE = {
@@ -1029,23 +1028,31 @@ class BrowserToolbox:
 
     async def click(self, element_ref: str, intent: str | None = None) -> dict[str, Any]:
         return await self._act_on_element(
-            element_ref, intent=intent, make_step=lambda step_id, target, tab: ClickStep(
-                id=step_id, label=self._label(element_ref, "클릭"), author=self.author,
-                tab=tab, target=target,
-            )
+            element_ref,
+            intent=intent,
+            make_step=lambda step_id, target, tab: ClickStep(
+                id=step_id,
+                label=self._label(element_ref, "클릭"),
+                author=self.author,
+                tab=tab,
+                target=target,
+            ),
         )
 
     async def hover(self, element_ref: str, intent: str | None = None) -> dict[str, Any]:
         return await self._act_on_element(
-            element_ref, intent=intent, make_step=lambda step_id, target, tab: HoverStep(
-                id=step_id, label=self._label(element_ref, "에 마우스 올리기"),
-                author=self.author, tab=tab, target=target,
-            )
+            element_ref,
+            intent=intent,
+            make_step=lambda step_id, target, tab: HoverStep(
+                id=step_id,
+                label=self._label(element_ref, "에 마우스 올리기"),
+                author=self.author,
+                tab=tab,
+                target=target,
+            ),
         )
 
-    async def fill(
-        self, element_ref: str, value: str, intent: str | None = None
-    ) -> dict[str, Any]:
+    async def fill(self, element_ref: str, value: str, intent: str | None = None) -> dict[str, Any]:
         """입력. **비밀번호 유형 필드의 값은 변수 참조로 바꿔 저장한다** (FR-082a).
 
         AI 가 넣은 값도 사람이 넣은 값과 같은 규칙을 지나야 한다 — 경로에 따라 한쪽만
@@ -1130,9 +1137,7 @@ class BrowserToolbox:
             ),
         )
 
-    async def press(
-        self, element_ref: str, key: str, intent: str | None = None
-    ) -> dict[str, Any]:
+    async def press(self, element_ref: str, key: str, intent: str | None = None) -> dict[str, Any]:
         """대상 요소에 키를 누른다 (023 · `press` Step).
 
         ## 이 도구가 없어서 작성이 중단됐다
@@ -2057,6 +2062,7 @@ class BrowserToolbox:
 
 # ─── SDK 도구 정의 ──────────────────────────────────────────────────────────
 
+
 async def _refused_in_refind(*_args: object, **_kwargs: object) -> dict[str, Any]:
     return {"error": REFIND_TOOL_REFUSAL}
 
@@ -2071,8 +2077,6 @@ class RefindToolbox(BrowserToolbox):
     도구마다 거절 검사를 넣지 않고 하위 클래스에서 덮는다 — 두 드라이버가 모두
     `BrowserToolbox` 메서드를 부르므로 한 자리에서 막힌다. 거절은 예산·실패 계수를 쓰지 않는다.
     """
-
-
 
 
 READ_ONLY_TOOLS: tuple[str, ...] = (
@@ -2321,9 +2325,7 @@ def build_tools(toolbox: BrowserToolbox) -> list[Any]:
 
         `intent` 는 `element_ref` 를 줄 때 필수다 — 무엇을 확인하려는지 한 문장으로.
         """
-        return await toolbox.assert_condition(
-            kind, element_ref, value, match, timeout_ms, intent
-        )
+        return await toolbox.assert_condition(kind, element_ref, value, match, timeout_ms, intent)
 
     @beta_async_tool
     async def close_tab(tab: int) -> dict[str, Any]:

@@ -26,9 +26,7 @@ def _project_with_failed_click(client: TestClient, code: ErrorCode) -> None:
     )
     assert created.status_code == 201, created.text
     repo = ProjectRepository.open(pathlib.Path(created.json()["root"]))
-    target = TargetLocator(
-        css=Candidate(value="#clear", status=CandidateStatus.VERIFIED)
-    )
+    target = TargetLocator(css=Candidate(value="#clear", status=CandidateStatus.VERIFIED))
     repo.write_test(
         Test(
             id="TC-001",

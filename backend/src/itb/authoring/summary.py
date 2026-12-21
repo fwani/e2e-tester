@@ -158,6 +158,7 @@ def build_refind_brief(
         lines.append(f"  실패: {' — '.join(p for p in (failure_code, reason) if p)}")
     return "\n".join(lines)
 
+
 _VARIABLE_REFERENCE = re.compile(r"^\s*\{\{[^{}]+\}\}\s*$")
 """값 **전체**가 변수 참조 하나인 경우만 참조로 본다.
 
@@ -481,6 +482,7 @@ def _shorten_plan(
         out.append(PLAN_OMITTED.format(done=folded))
     out.extend(body)
     return "\n".join(out).strip()
+
 
 describe_target = _describe_target
 """대상을 사람이 읽는 한 줄로 (029 — 다시 찾기 비교·이력이 같은 말을 쓴다)."""

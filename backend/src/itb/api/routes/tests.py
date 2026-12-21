@@ -837,9 +837,7 @@ async def get_refind_history(test_id: str, state: State) -> RefindHistoryRespons
         raise bad_request(ErrorCode.DEFINITION_INVALID, "테스트 식별자 형식이 아닙니다.")
     repo = state.require_repository()
     entries = read_history(repo.paths.run_dir(test_id))
-    return RefindHistoryResponse(
-        entries=[RefindHistoryEntry(**e) for e in reversed(entries)]
-    )
+    return RefindHistoryResponse(entries=[RefindHistoryEntry(**e) for e in reversed(entries)])
 
 
 # ─── 정의 편집 (006) ────────────────────────────────────────────────────────

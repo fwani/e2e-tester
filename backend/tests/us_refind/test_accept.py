@@ -31,9 +31,12 @@ def test_accepted_target_lets_the_run_continue_from_that_step(
     install_driver(monkeypatch, [observe(), refind_named("로그인")])
     sid = open_refind(keyed_client, test_id, step_id)
     try:
-        assert keyed_client.post(
-            f"/api/sessions/{sid}/chat", json={"text": "이 Step 의 대상을 다시 찾아 주세요."}
-        ).status_code == 200
+        assert (
+            keyed_client.post(
+                f"/api/sessions/{sid}/chat", json={"text": "이 Step 의 대상을 다시 찾아 주세요."}
+            ).status_code
+            == 200
+        )
         wait_for_state(keyed_client, sid, {"paused"})
         refind = keyed_client.get(f"/api/sessions/{sid}").json()["refind"]
         assert refind is not None and refind["proposal"] is not None, refind
