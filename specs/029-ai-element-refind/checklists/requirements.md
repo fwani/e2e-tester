@@ -1,4 +1,4 @@
-# Specification Quality Checklist: 멈춘 자리에서 AI 로 요소 다시 찾기
+# Specification Quality Checklist: 실패한 자리에서 AI 로 요소 다시 찾기
 
 **Purpose**: Validate specification completeness and quality before proceeding to planning
 **Created**: 2026-12-21
