@@ -146,3 +146,7 @@ description: "Task list for 029 실패한 자리에서 AI 로 요소 다시 찾�
 ## Phase 8: Convergence
 
 - [X] T049 frontend/src/lib/wording.ts 의 잠김 사유 `DISABLED_REASON.C20` 에 대안(직접 편집, 구간 다시 녹화)을 함께 말하도록 문구를 보강하고, frontend/tests/RefindFlow.test.tsx 의 「다른 실패면 잠김 사유가 보인다」 단언이 대안 안내까지 보게 한다 per FR-011 (partial)
+
+## Phase 9: Convergence
+
+- [ ] T050 backend/src/itb/api/routes/sessions.py 의 `stop` 이 열린 다시 찾기를 거절과 같은 경로(`_end_refind` → `refind_changed`)로 끝내게 하고, backend/tests/us_refind/test_reject.py 에 1건(다시 찾기 중 세션 종료 → 세션 보기의 `refind` 가 비고 정의가 시작 전과 같으며 저장이 잠기지 않는다; 잡는 결함: 종료 후 잠김·종료 뒤 수락) per FR-027 / T039a (partial)
