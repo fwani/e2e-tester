@@ -438,8 +438,7 @@ def _makes_group(sheet: SheetPlan) -> bool:
 def _used_ids(repo: ProjectRepository | None) -> set[str]:
     if repo is None:
         return set()
-    tests, _problems = repo.list_tests()
-    return {t.id for t in tests}
+    return repo.used_ids()
 
 
 @router.post("/import/preview")

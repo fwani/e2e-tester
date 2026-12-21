@@ -317,6 +317,18 @@ class ProjectRepository:
 
     # ─── 테스트 ID 부여 ───────────────────────────────────────────────────
 
+    def used_ids(self) -> set[str]:
+        """쓰이고 있는 테스트 식별자 전부. `used_numbers` 와 같이 **파일 이름에서 읽는다.**
+
+        정의를 파싱하지 않는다 — 테스트가 1,000개면 파싱만 수 초다. 그리고 읽을 수 없는
+        파일의 식별자도 「쓰임」으로 센다. 그 식별자를 새로 만들면 같은 식별자의 파일이 둘이 된다.
+        """
+        return {
+            m.group("id")
+            for p in self.list_test_paths()
+            if (m := _TEST_FILE_RE.match(p.name)) is not None
+        }
+
     def used_numbers(self, prefix: str) -> set[int]:
         """그 그룹이 쓰고 있는 번호들 (014 3차 요청).
 

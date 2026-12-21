@@ -221,6 +221,18 @@ def test_list_tests_is_sorted_by_id(repo: ProjectRepository) -> None:
 # ─── ID 부여 ────────────────────────────────────────────────────────────────
 
 
+def test_used_ids_counts_a_broken_file_too(repo: ProjectRepository) -> None:
+    """읽을 수 없는 파일의 식별자도 쓰이는 것이다.
+
+    잡는 결함: 가져오기가 `list_tests` 로 쓰인 식별자를 모으면 깨진 파일이 빠지고, 그 식별자로
+    새 테스트를 만들어 같은 식별자의 파일이 둘이 된다.
+    """
+    repo.write_test(make_test("TC-001", "정상"))
+    (repo.paths.tests_dir / "TC-002-broken.yaml").write_text("steps: []\n", encoding="utf-8")
+    (repo.paths.tests_dir / "notes.yaml").write_text("x: 1\n", encoding="utf-8")
+    assert repo.used_ids() == {"TC-001", "TC-002"}
+
+
 def test_allocate_test_id_increments(repo: ProjectRepository) -> None:
     # 부여만으로는 늘지 않는다 — **파일이 생겨야** 그 번호가 쓰인 것이다 (014 3차 요청).
     # 카운터를 없앤 뒤로 판단의 근거는 디스크에 있는 파일뿐이다.
