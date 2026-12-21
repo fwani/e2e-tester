@@ -30,6 +30,7 @@ import type { ErrorInfo } from "../components/ErrorNotice";
 import {
   ai,
   groups as groupsApi,
+  REFIND_FIRST_TURN,
   sessions,
   type AddAssertionBody,
   type AiChoice,
@@ -50,6 +51,7 @@ import { ChatPanel } from "../components/workbench/ChatPanel";
 import type { AuthoringEntry } from "../components/workbench/AiAuthoringPanel";
 import type { WorkPlan } from "../api/client";
 import { RerecordBar, rangeLabelOf } from "../components/workbench/RerecordBar";
+import { RefindBar } from "../components/workbench/RefindBar";
 import { StepEditBar, targetLabelOf } from "../components/workbench/StepEditBar";
 import { makeRunAction, wiredAttribute, type ScreenCapabilities } from "../lib/actionWiring";
 import { LiveConnectionBanner } from "../components/LiveConnectionBanner";
@@ -222,7 +224,7 @@ export interface SessionWorkbenchProps {
   /** 끝난 실행의 결말 요약. `runSummary()` 가 만든 문장이다 (005 FR-140). */
   summary?: string | null;
   /** 실패한 Step 의 인덱스와 사유. 실행이 끝난 화면이 이유를 말하는 근거다. */
-  failure?: { index: number; message: string } | null;
+  failure?: { index: number; message: string; code?: string | null } | null;
 
   outcomeOf: (step: Step, index: number) => StepOutcome;
   durationOf: (step: Step) => number | undefined;
@@ -350,6 +352,12 @@ export interface SessionWorkbenchProps {
   onStepEditCommit?: () => void;
   /** 026 — 수정을 버리고 원본으로 되돌린다 (FR-022·FR-025) */
   onStepEditDiscard?: () => void;
+  /** 029 — 실패한 Step 의 대상을 AI 로 다시 찾는다 (FR-010). 실패 Step 의 id 를 넘긴다 */
+  onRefind?: (stepId: string) => void;
+  /** 029 — 제안을 받아들인다 (FR-020) */
+  onRefindAccept?: () => void;
+  /** 029 — 다시 찾기를 그만둔다. 정의는 시작 전과 같다 (FR-021) */
+  onRefindReject?: () => void;
   onRerecordDiscard?: () => void;
   /**
    * 009 FR-298·FR-301 — **행에서** 순서를 바꾼다.
@@ -494,6 +502,9 @@ export function SessionWorkbench(props: SessionWorkbenchProps) {
     onRerecordCommit,
     onStepEditCommit,
     onStepEditDiscard,
+    onRefind,
+    onRefindAccept,
+    onRefindReject,
     onRerecordDiscard,
     onApplyReorder,
     onRunFromHere,
@@ -770,8 +781,27 @@ export function SessionWorkbench(props: SessionWorkbenchProps) {
     /* 026 — **서버가 판정한 값을 그대로 쓴다** (C16·C17 과 같은 규칙) */
     hasStepEdit: view.step_edit != null,
     canCommitStepEdit: view.step_edit?.can_commit === true,
+    /*
+      029 — 「요소를 찾지 못함」으로 실패한 저장된 테스트에서만 연다 (FR-011). 서버도 다시
+      확인한다. 실패 코드를 모르면(새로 고침 뒤) 거짓 — 결과 화면이 같은 입구를 갖는다.
+    */
+    refindable:
+      testId !== null &&
+      failedStepIndex !== null &&
+      (failure?.code === "ELEMENT_NOT_READY" || failure?.code === "ELEMENT_AMBIGUOUS"),
+    hasRefind: view.refind != null,
+    hasRefindProposal: view.refind?.proposal != null,
   };
-  const capabilities = capabilitiesFor(phase, facts);
+  const baseCapabilities = capabilitiesFor(phase, facts);
+  /*
+    029 FR-011 — 표는 잠긴 「AI 로 다시 찾기」를 감춘다. **실패가 있으면** 화면이 `keep` 으로
+    좁혀 왜 이 실패에는 쓸 수 없는지 말한다. 통과한 실행에는 자리가 없다.
+  */
+  const refindCap = baseCapabilities["ai.refind"];
+  const capabilities =
+    failedStepIndex !== null && refindCap.kind === "disabled"
+      ? { ...baseCapabilities, "ai.refind": { ...refindCap, visibility: "keep" as const } }
+      : baseCapabilities;
 
   /**
    * 026 FR-034 — **수정 중에 무엇이 바뀌었는가.**
@@ -1237,6 +1267,18 @@ export function SessionWorkbench(props: SessionWorkbenchProps) {
       case "run.stop":
         onStop?.();
         break;
+      /* 029 — 다시 찾기. 입구는 실패한 Step 을 대상으로 삼는다 */
+      case "ai.refind": {
+        const failed = failedStepIndex !== null ? view.steps[failedStepIndex] : undefined;
+        if (failed) onRefind?.(failed.id);
+        break;
+      }
+      case "ai.refindAccept":
+        onRefindAccept?.();
+        break;
+      case "ai.refindReject":
+        onRefindReject?.();
+        break;
 
       case "run.fromHere":
         if (selectedIndex >= 0) onRunFromHere?.(selectedIndex);
@@ -1426,6 +1468,17 @@ export function SessionWorkbench(props: SessionWorkbenchProps) {
         capability={capabilities["nav.back"]}
         compact
         onRun={() => runAction("nav.back")}
+        onRemedy={onRemedy}
+      />
+      {/*
+        029 FR-029·SC-009 — 기존 선택지 **옆에** 더한다. 순서·모양은 그대로다. 실패가 없으면
+        표 위에서 감췄으므로(`refindCap`) 이 자리는 비어 있다.
+      */}
+      <ActionButton
+        action="ai.refind"
+        capability={capabilities["ai.refind"]}
+        compact
+        onRun={() => runAction("ai.refind")}
         onRemedy={onRemedy}
       />
     </>
@@ -1750,6 +1803,15 @@ export function SessionWorkbench(props: SessionWorkbenchProps) {
             onDiscard={() => onRerecordDiscard?.()}
             onRemedy={onRemedy}
           />
+        ) : view.refind != null ? (
+          <RefindBar
+            refind={view.refind}
+            capabilities={capabilities}
+            blockedReason={view.blocked?.reason ?? null}
+            onAccept={() => onRefindAccept?.()}
+            onReject={() => onRefindReject?.()}
+            onRemedy={onRemedy}
+          />
         ) : view.step_edit != null ? (
           <StepEditBar
             stepEdit={view.step_edit}
@@ -1958,6 +2020,8 @@ export interface SessionScreenProps {
   onEditStep?: (testId: string, stepId: string | null, stepIndex: number) => void;
   /** 다시 실행 — 이 세션을 버리고 같은 테스트로 새 세션을 연다 (UX U-02). */
   onRerun?: (testId: string, fromStepIndex?: number) => void;
+  /** 029 — 실패한 Step 에서 다시 찾기 세션을 연다 (FR-010). */
+  onRefind?: (testId: string, stepId: string) => void;
 }
 
 export function SessionScreen({
@@ -1971,6 +2035,7 @@ export function SessionScreen({
   autoShowResult = true,
   onEditStep,
   onRerun,
+  onRefind,
 }: SessionScreenProps) {
   const [view, setView] = useState<SessionView>(initial);
   const [tabs, setTabs] = useState<TabsResponse | null>(null);
@@ -2039,7 +2104,11 @@ export function SessionScreen({
    * 그 자리를 다시 찾아야 한다 (007 FR-239 가 국면을 넘어 지목을 유지한 것과 같은 이유).
    */
   const [failedIndex, setFailedIndex] = useState<number | null>(null);
-  const [failure, setFailure] = useState<{ index: number; message: string } | null>(null);
+  const [failure, setFailure] = useState<{
+    index: number;
+    message: string;
+    code?: string | null;
+  } | null>(null);
   /**
    * 사용자가 친 이름. **`null` 은 「아직 손대지 않았다」다** (011 FR-362).
    *
@@ -2501,7 +2570,11 @@ export function SessionScreen({
             break;
           }
           case "step_failed":
-            setFailure({ index: event.index, message: event.error_message });
+            setFailure({
+              index: event.index,
+              message: event.error_message,
+              code: event.error?.code ?? null,
+            });
             setRunningIndex(null);
             break;
           case "run_finished":
@@ -2635,6 +2708,10 @@ export function SessionScreen({
           case "step_edit_changed":
             void resync();
             break;
+          /* 029 — 제안이 왔거나 다시 찾기가 끝났다 */
+          case "refind_changed":
+            void resync();
+            break;
           case "rerecord_realign_failed":
             /*
               **두 사실을 한 자리에서 말한다** (불변식 11 · FR-031c).
@@ -2722,6 +2799,22 @@ export function SessionScreen({
    * 무언가를 지웠다면, 요청이 실패했을 때 그것이 돌아오지 않으면 사용자는 사유만 읽고
    * 나갈 길을 잃는다 (AI 막힘 선택지가 정확히 그랬다).
    */
+  /*
+    029 api-contract §1 — 다시 찾기 세션은 **사용자 입력 없이 첫 턴을 보낸다.** 도착점에 멈춘
+    뒤에만 보낸다 — 그 전에 에이전트가 생기면 재실행 구간에 언어모델이 닿는다(원칙 II).
+    대화가 이미 있으면(새로 고침) 다시 보내지 않는다.
+  */
+  const refindKickoff = useRef(false);
+  useEffect(() => {
+    if (refindKickoff.current) return;
+    if (view.refind == null || view.refind.proposal != null) return;
+    if (view.state !== "paused" || chatTurns.length > 0) return;
+    refindKickoff.current = true;
+    void sessions.chat(sessionId, REFIND_FIRST_TURN).catch(() => {
+      refindKickoff.current = false;
+    });
+  }, [view.refind, view.state, chatTurns.length, sessionId]);
+
   const act = async (fn: () => Promise<SessionView>, onFail?: () => void) => {
     setBusy(true);
     setError(null);
@@ -3537,6 +3630,17 @@ export function SessionScreen({
         onRerecordDiscard={() => void act(() => sessions.rerecordDiscard(sessionId))}
         onStepEditCommit={() => void act(() => sessions.stepEditCommit(sessionId))}
         onStepEditDiscard={() => void act(() => sessions.stepEditDiscard(sessionId))}
+        onRefind={(stepId) => {
+          if (view.test_id) onRefind?.(view.test_id, stepId);
+        }}
+        onRefindAccept={() =>
+          void act(async () => {
+            const done = await sessions.refindAccept(sessionId);
+            if (!done.history_saved) setControlNotice("대상은 바꿨지만 다시 찾기 이력을 남기지 못했습니다.");
+            return done.session;
+          })
+        }
+        onRefindReject={() => void act(() => sessions.refindReject(sessionId))}
         onApplyReorder={(order) => void edit(() => sessions.reorderSteps(sessionId, order))}
         onRunFromHere={(stepIndex) => void act(() => sessions.runFrom(sessionId, stepIndex))}
         onRerunAll={() => rerun()}

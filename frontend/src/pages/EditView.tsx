@@ -25,6 +25,7 @@ import {
   definition,
   tests,
   type DefinitionView,
+  type RefindHistoryEntry,
   type EditOp,
   type ManualStepSpec,
 } from "../api/client";
@@ -300,6 +301,8 @@ export function EditView({
   const [leaving, setLeaving] = useState<null | (() => void)>(null);
   /** 볼 결과가 있는가 (조건 C13). 없으면 「결과 자세히 보기」가 이유와 함께 잠긴다. */
   const [hasResult, setHasResult] = useState(false);
+  /** 029 FR-025 — 다시 찾기 이력. 실패는 「없다」로 읽는다 — 이력이 편집을 막을 이유가 없다 */
+  const [refindHistory, setRefindHistory] = useState<RefindHistoryEntry[]>([]);
   /**
    * 삽입 입력면이 열려 있는가 (009 FR-285).
    *
@@ -352,6 +355,10 @@ export function EditView({
       .result(testId)
       .then(() => setHasResult(true))
       .catch(() => setHasResult(false));
+    void tests
+      .refindHistory(testId)
+      .then((r) => setRefindHistory(r.entries))
+      .catch(() => setRefindHistory([]));
   }, [testId]);
 
   const pending = ops.length;
@@ -1167,6 +1174,7 @@ export function EditView({
     <>
       <Workbench
         model={model}
+        refindHistory={refindHistory}
         /* 027 — 이 화면이 이어 둔 조작. 검사가 조작표와 대조한다 (FR-014) */
         wiredActions={wiredAttribute(wired)}
         phaseActions={phaseActions}

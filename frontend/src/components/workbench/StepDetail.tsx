@@ -25,7 +25,7 @@
  */
 import { useEffect, useState, type ReactNode } from "react";
 
-import type { RepickSlot } from "../../api/client";
+import type { RefindHistoryEntry, RepickSlot } from "../../api/client";
 import { InlineSecretInput, referenceName } from "../InlineSecretInput";
 import { LocatorPriorityTable } from "../LocatorPriorityTable";
 import { isShown, type CapabilityMap } from "../../lib/capabilities";
@@ -109,6 +109,13 @@ export interface StepDetailProps {
    */
   sensitiveNames?: string[];
   /**
+   * 029 FR-025 — 이 Step 의 다시 찾기 이력 (최신순). 비어 있으면 아무것도 그리지 않는다.
+   *
+   * 같은 Step 이 자꾸 대상이 되면 화면이 자주 바뀌는 자리다 — 사람이 testid 를 붙일지
+   * 판단하는 근거가 된다.
+   */
+  refindHistory?: RefindHistoryEntry[];
+  /**
    * 027 FR-004 — **입력이 즉시 반영되어야 하는 화면**이 쓰는 통로.
    *
    * 편집 화면은 입력할 때마다 편집 연산을 쌓는다 (006 FR-189 의 변경 건수가 사람이 센
@@ -178,6 +185,7 @@ export function StepDetail({
   capabilities,
   shot,
   sensitiveNames = [],
+  refindHistory = [],
   onFieldChange,
   busy = false,
   onSave,
@@ -531,6 +539,20 @@ export function StepDetail({
             )}
 
             {extraFields}
+
+            {refindHistory.length > 0 ? (
+              <section aria-label="다시 찾기 이력" data-cell="refind-history">
+                <h4 className="text-ink-2 font-semibold">다시 찾기 {refindHistory.length}회</h4>
+                <ul className="text-ink-3">
+                  {refindHistory.slice(0, 5).map((entry) => (
+                    <li key={`${entry.at}-${entry.new_description}`}>
+                      {entry.at.slice(0, 16).replace("T", " ")} · {entry.old_description} →{" "}
+                      {entry.new_description}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
 
 
           </>

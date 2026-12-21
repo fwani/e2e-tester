@@ -78,12 +78,12 @@ description: "Task list for 029 실패한 자리에서 AI 로 요소 다시 찾�
 
 ### 화면
 
-- [ ] T031 [US1] frontend/src/lib/actions.ts·frontend/src/lib/capabilities.ts — `ai.refind`·`ai.refindAccept`·`ai.refindReject` 등록, 모든 국면 셀과 잠김 사유(ui-contract §1)
-- [ ] T032 [US1] frontend/src/api/client.ts·frontend/src/api/ws.ts — 세션 생성 `mode:"refind"`·`refind_origin`, accept/reject, `refind_changed`
-- [ ] T033 [US1] frontend/src/pages/SessionScreen.tsx — 실패 안내에 입구(기존 선택지 옆, 실패 코드로 잠김), 다시 찾기 상태 소유, frontend/src/components/workbench/Workbench.tsx props 통과
-- [ ] T034 [US1] frontend/src/components/workbench/RefindBar.tsx 신설(StepEditBar 와 같은 자리·모양) + 제안 비교 패널(옛/새 묘사·후보·화면, 수락·거절). 의도 없는 Step 의 안내 문구(ui-contract §3) 포함. 클래스는 frontend/src/theme/workspace.css 정본에 선언
-- [ ] T035 [US1] frontend/src/pages/ResultView.tsx 실패 Step 조언 자리에 입구(검증 Step 포함, FR-010)
-- [ ] T036 [US1] vitest 1건 frontend/tests/RefindFlow.test.tsx — ① 요소 찾기 실패면 입구가 기존 선택지 옆에 열리고, 다른 실패면 잠김 사유가 보인다 ② `refind_changed` 제안 이벤트가 패널의 수락 버튼까지 닿는다 (잡는 결함: 기존 선택지 변경·배선 누락, SC-009)
+- [X] T031 [US1] frontend/src/lib/actions.ts·frontend/src/lib/capabilities.ts — `ai.refind`·`ai.refindAccept`·`ai.refindReject` 등록, 모든 국면 셀과 잠김 사유(ui-contract §1)
+- [X] T032 [US1] frontend/src/api/client.ts·frontend/src/api/ws.ts — 세션 생성 `mode:"refind"`·`refind_origin`, accept/reject, `refind_changed`
+- [X] T033 [US1] frontend/src/pages/SessionScreen.tsx — 실패 안내에 입구(기존 선택지 옆, 실패 코드로 잠김), 다시 찾기 상태 소유, frontend/src/components/workbench/Workbench.tsx props 통과
+- [X] T034 [US1] frontend/src/components/workbench/RefindBar.tsx 신설(StepEditBar 와 같은 자리·모양) + 제안 비교 패널(옛/새 묘사·후보·화면, 수락·거절). 의도 없는 Step 의 안내 문구(ui-contract §3) 포함. 클래스는 frontend/src/theme/workspace.css 정본에 선언
+- [X] T035 [US1] frontend/src/pages/ResultView.tsx 실패 Step 조언 자리에 입구(검증 Step 포함, FR-010)
+- [X] T036 [US1] vitest 1건 frontend/tests/RefindFlow.test.tsx — ① 요소 찾기 실패면 입구가 기존 선택지 옆에 열리고, 다른 실패면 잠김 사유가 보인다 ② `refind_changed` 제안 이벤트가 패널의 수락 버튼까지 닿는다 (잡는 결함: 기존 선택지 변경·배선 누락, SC-009)
 
 **Checkpoint**: MVP — 다시 찾기·수락이 끝까지 동작.
 
@@ -95,7 +95,7 @@ description: "Task list for 029 실패한 자리에서 AI 로 요소 다시 찾�
 
 - [X] T037 [US2] 거절 원상 대표 테스트 — backend/tests/us_refind/test_reject.py (browser): 제안 후 거절 → 정의 파일 바이트 동일, 세션 PAUSED 도착점 (잡는 결함: 거절 후 정의가 달라진다, SC-003)
 - [X] T038 [US2] backend/src/itb/api/routes/sessions.py — `POST /{id}/refind/reject`(제안 폐기 → 트랜잭션 버리기 → 도착점 유지, 제안 없어도 허용), 이벤트
-- [ ] T039 [US2] AI 가 `report_blocked` 로 끝난 경우 화면 — frontend/src/components/workbench/RefindBar.tsx 에 사유와 「구간 다시 녹화」(016) 안내
+- [X] T039 [US2] AI 가 `report_blocked` 로 끝난 경우 화면 — frontend/src/components/workbench/RefindBar.tsx 에 사유와 「구간 다시 녹화」(016) 안내
 
 - [X] T039a [US2] 세션 종료·AI 오류(호출 상한·키 없음·모델 오류)로 다시 찾기가 끝나면 거절과 같은 경로(제안 폐기 → 트랜잭션 버리기)로 처리하고 기존 오류 분류로 알린다 — backend/src/itb/api/routes/sessions.py. T037 파일에 세션 종료 사례 1건 추가 (FR-027)
 
@@ -108,7 +108,7 @@ description: "Task list for 029 실패한 자리에서 AI 로 요소 다시 찾�
 - [X] T040 [P] [US4] 이력 대표 테스트 — backend/tests/unit/test_refind_history.py: 손상 파일이 있어도 덧붙이기가 성공하고(`.bak` 이동) 50건을 넘지 않는다 (잡는 결함: 손상 이력이 수락을 막거나 무한히 커진다)
 - [X] T041 [US4] backend/src/itb/storage/refind_history.py 신설 — `append(run_dir, entry)`·`read(run_dir)`(data-model §5). `itb.authoring` 을 가져오지 않는다. T027 의 수락이 호출
 - [X] T042 [US4] backend/src/itb/api/routes/tests.py `GET /{test_id}/refind-history` (최신순, 없거나 손상이면 빈 목록)
-- [ ] T043 [US4] frontend/src/api/client.ts 조회 + frontend/src/components/workbench/StepDetail.tsx 에 「다시 찾기 N회」와 최근 5건(기록 없으면 숨김)
+- [X] T043 [US4] frontend/src/api/client.ts 조회 + frontend/src/components/workbench/StepDetail.tsx 에 「다시 찾기 N회」와 최근 5건(기록 없으면 숨김)
 - [X] T044 [US4] 식별자 변경·휴지통이 `.runs/<ID>/` 아래 새 파일을 함께 옮기는지 확인 — 기존 backend/tests 의 이동 검사에 `refind-history.json`·`last-pass/` 를 대상 파일로 추가(새 테스트 파일 만들지 않음, FR-026)
 
 ## Phase 7: Polish & Cross-Cutting

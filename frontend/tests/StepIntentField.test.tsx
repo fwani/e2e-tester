@@ -15,7 +15,7 @@ afterEach(cleanup);
 
 it("의도를 비우고 저장하면 intent: null 이 가고, 손대지 않으면 보내지 않는다", () => {
   const onSave = vi.fn();
-  const step = { ...clickStep("step-01"), intent: "검색 조건을 초기화한다" };
+  const step = { ...clickStep({ id: "step-01" }), intent: "검색 조건을 초기화한다" };
   render(
     <StepDetail
       detail={{
@@ -35,9 +35,9 @@ it("의도를 비우고 저장하면 intent: null 이 가고, 손대지 않으�
   );
 
   fireEvent.click(screen.getByRole("button", { name: "저장" }));
-  expect(onSave.mock.calls[0][0].intent).toBeUndefined();
+  expect(onSave.mock.calls[0]?.[0].intent).toBeUndefined();
 
   fireEvent.change(screen.getByLabelText("Step 의도"), { target: { value: "" } });
   fireEvent.click(screen.getByRole("button", { name: "저장" }));
-  expect(onSave.mock.calls[1][0].intent).toBeNull();
+  expect(onSave.mock.calls[1]?.[0].intent).toBeNull();
 });

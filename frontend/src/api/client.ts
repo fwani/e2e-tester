@@ -489,6 +489,9 @@ export const tests = {
    */
   stepScreenshotUrl: (id: string, index: number) =>
     `/api/tests/${id}/result/steps/${index}/screenshot`,
+  /** 029 — 다시 찾기 이력. 최신순, 없거나 손상이면 빈 목록. */
+  refindHistory: (id: string) =>
+    get<{ entries: RefindHistoryEntry[] }>(`/api/tests/${id}/refind-history`),
   /** 로그 산출물 본문. 실패는 계약 형태 오류로 온다. */
   artifactText: async (id: string, kind: ArtifactKind): Promise<string> => {
     const resp = await fetch(`/api/tests/${id}/result/artifacts/${kind}`);
@@ -802,6 +805,9 @@ export interface SessionView {
    */
   step_edit?: StepEditView | null;
 
+  /** 진행 중인 다시 찾기 (029). 없으면 일반 세션이다. 다른 둘과 동시에 차지 않는다. */
+  refind?: RefindView | null;
+
   /**
    * AI 가 막혀 있으면 그 내용 (2026-09-11 사용자 보고).
    *
@@ -894,6 +900,49 @@ export interface StepEditView {
    */
   can_commit: boolean;
 }
+
+/** 비교 패널의 후보 한 줄 (029 api-contract §4). */
+export interface RefindCandidate {
+  kind: string;
+  value: string;
+  status: string;
+}
+
+/** AI 의 제안 — 정의에는 아직 없다 (029 api-contract §4). */
+export interface RefindProposalView {
+  slot: string;
+  reason: string;
+  old_description: string;
+  new_description: string;
+  old_candidates: RefindCandidate[];
+  new_candidates: RefindCandidate[];
+  /** 마지막 통과 화면. 파일이 없으면 404 — 「옛 화면 없음」으로 보인다. */
+  old_screenshot_url: string;
+  new_screenshot_url: string | null;
+}
+
+/** 진행 중인 다시 찾기 (029 · `SessionView.refind`, `refind_changed`). */
+export interface RefindView {
+  step_id: string;
+  target_index: number;
+  label: string;
+  /** 의도가 없으면 화면이 「꼼꼼히 확인하세요」 안내를 띄운다 (ui-contract §3). */
+  has_intent: boolean;
+  proposal: RefindProposalView | null;
+}
+
+/** 다시 찾기 이력 한 건 (029 api-contract §6). */
+export interface RefindHistoryEntry {
+  at: string;
+  step_id: string;
+  slot: string;
+  origin: string;
+  old_description: string;
+  new_description: string;
+}
+
+/** 다시 찾기 세션이 처음 보내는 지시 (029 api-contract §1). 사용자 입력 없이 화면이 보낸다. */
+export const REFIND_FIRST_TURN = "이 Step 의 대상을 지금 화면에서 다시 찾아 주세요.";
 
 /** 대화 한 차례 (016 FR-009 · api-contract §2-4). */
 export interface ChatTurn {
@@ -1008,7 +1057,7 @@ export const sessions = {
      * **결과가 정반대다** — 재녹화는 고른 Step 을 버리고 새로 만들고, 수정은 고른
      * Step 을 남긴 채 고친다.
      */
-    mode: "record" | "replay" | "ai" | "rerecord" | "step_edit";
+    mode: "record" | "replay" | "ai" | "rerecord" | "step_edit" | "refind";
     /**
      * 다시 만들 구간의 Step id (016 FR-015). `rerecord` 모드에서만 쓴다.
      *
@@ -1023,6 +1072,10 @@ export const sessions = {
      * 「둘 이상」이 여기서 표현조차 되지 않는다.
      */
     step_edit_step_id?: string;
+    /** 다시 찾을 Step 하나의 id (029). `refind` 모드에서만 쓴다. */
+    refind_step_id?: string;
+    /** 어디서 시작했나 — 이력에 남는다 (029 FR-024). */
+    refind_origin?: "run" | "result";
     test_id?: string | null;
     start_url?: string | null;
     ai_instruction?: string | null;
@@ -1278,6 +1331,16 @@ export const sessions = {
    */
   stepEditDiscard: (id: string) =>
     post<SessionView>(`/api/sessions/${id}/step-edit/discard`, {}),
+
+  /** 029 — 제안을 받아들인다. 대상만 바뀌어 저장되고 이력이 한 건 남는다 (FR-020·FR-024). */
+  refindAccept: (id: string) =>
+    post<{ session: SessionView; history_saved: boolean }>(
+      `/api/sessions/${id}/refind/accept`,
+      {},
+    ),
+
+  /** 029 — 제안을 버리고 다시 찾기를 끝낸다. 정의는 시작 전과 같다 (FR-021). */
+  refindReject: (id: string) => post<SessionView>(`/api/sessions/${id}/refind/reject`, {}),
 
   repick: (id: string, stepId: string, body: { slot?: RepickSlot; selector?: string }) =>
     post<RepickResponse>(`/api/sessions/${id}/steps/${stepId}/repick`, {

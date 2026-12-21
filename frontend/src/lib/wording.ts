@@ -786,6 +786,10 @@ export const ACTION_LABEL: Record<ActionId, string> = {
    */
   "ai.stepEditCommit": "수정 확정",
   "ai.stepEditDiscard": "수정 버리기",
+  /* 029 — 다시 찾기. 「확정·버리기」와 말을 갈라 둔다: 이쪽은 AI 의 **제안**을 다룬다 */
+  "ai.refind": "AI 로 다시 찾기",
+  "ai.refindAccept": "제안 수락",
+  "ai.refindReject": "다시 찾기 그만두기",
   "run.all": "처음부터 실행",
   "run.from": "이 Step 부터 실행",
   "run.fromHere": "이 Step 부터 이어 실행",
@@ -1205,6 +1209,13 @@ export const DISABLED_REASON = {
   C18: "이 Step 수정은 이미 끝났습니다",
   /** C19 — 진행 중인 수정이 없다 */
   C19: "진행 중인 Step 수정이 없습니다",
+  /* ─── 029 다시 찾기 ─── */
+  /** C20 — 요소를 찾지 못해 실패한 Step 이 아니다 (FR-011) */
+  C20: "요소를 찾지 못해 실패한 Step 에만 쓸 수 있습니다",
+  /** C21 — 아직 제안이 없다 */
+  C21: "아직 제안이 없습니다",
+  /** C22 — 진행 중인 다시 찾기가 없다 */
+  C22: "진행 중인 다시 찾기가 없습니다",
   /**
    * 026 FR-003·FR-032 — **두 조작의 잠금 사유는 서로 달라야 한다.**
    *

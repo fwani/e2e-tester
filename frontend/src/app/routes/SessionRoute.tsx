@@ -72,6 +72,8 @@ function SessionBody({ session }: { session: SessionView }) {
           { replace: true },
         )
       }
+      /* 029 — 실패한 Step 에서 다시 찾기 세션으로 들어간다. 새 세션을 여는 이동이다 */
+      onRefind={(testId, stepId) => actions.openRefind(testId, stepId, "run")}
       onShowResult={(testId, stepId) =>
         void navigate(paths.result(testId, stepId ?? null), { replace: true })
       }

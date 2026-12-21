@@ -12,7 +12,7 @@
 import type { Step } from "../types/generated/step";
 import type { ErrorBody } from "../types/generated/error-response";
 import type { RunScope } from "../types/generated/run-result";
-import type { RerecordView, RunPacing, SessionState, StepEditView } from "./client";
+import type { RefindView, RerecordView, RunPacing, SessionState, StepEditView } from "./client";
 
 export interface SessionEventBase {
   type: string;
@@ -250,6 +250,8 @@ export type SessionEvent =
     })
   /* ─── 026 Step 수정 (contracts/api-contract.md §3·§4) ─── */
   | (SessionEventBase & { type: "step_edit_changed"; step_edit: StepEditView | null })
+  /** 029 — 다시 찾기 제안이 생겼거나 다시 찾기가 끝났다 */
+  | (SessionEventBase & { type: "refind_changed"; refind: RefindView | null })
   | (SessionEventBase & {
       type: "step_edit_realign_failed";
       failed_step_id: string | null;

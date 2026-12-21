@@ -19,6 +19,7 @@ export function ResultRoute() {
       runPending={actions.pendingRun !== null}
       // FR-056 — 실패한 Step 의 상세로 바로 이동한다 (T170).
       onEditStep={(id, stepId) => void navigate(paths.edit(id, stepId))}
+      onRefind={(id, stepId) => actions.openRefind(id, stepId, "result")}
       onBack={() => void navigate(paths.list())}
     />
   );

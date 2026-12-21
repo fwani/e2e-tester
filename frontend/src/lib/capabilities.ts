@@ -139,6 +139,16 @@ const REASON_VISIBILITY: Record<DisabledReasonKey, Visibility> = {
   /** `C16`·`C17` 과 같은 판단이다 — 진행 중인 수정이 없으면 찾을 일이 없는 조작이다 */
   C18: "hide",
   C19: "hide",
+  /* ─── 029 다시 찾기 ─── */
+  /**
+   * **표에서는 감춘다.** 실패가 없는 실행(통과)에서 잠긴 「AI 로 다시 찾기」는 소음이다.
+   * 실패가 있는데 요소 찾기 실패가 아니면 **화면이 `keep` 으로 좁힌다** (FR-011) — 그
+   * 사실(실패 Step 이 있는가)은 화면이 안다. `nav.editStep` 의 저장 필요 사유와 같은 방식이다.
+   */
+  C20: "hide",
+  /** C16·C17 과 같은 판단이다 — 다시 찾기가 아니면 찾을 일이 없는 조작이다 */
+  C21: "hide",
+  C22: "hide",
   /**
    * **남긴다.** 사용자가 지금 곧바로 해소할 수 있다 — 체크를 하나만 남기면 된다.
    *
@@ -322,7 +332,10 @@ export type ConditionKey =
   | "C16"
   | "C17"
   | "C18"
-  | "C19";
+  | "C19"
+  | "C20"
+  | "C21"
+  | "C22";
 
 /**
  * 조건을 평가하는 데 필요한 사실. **화면이 아는 것만** 담는다.
@@ -380,6 +393,16 @@ export interface CapabilityFacts {
   canCommitStepEdit?: boolean;
   /** C19 — 진행 중인 Step 수정이 있다 (026). `SessionView.step_edit !== null` */
   hasStepEdit?: boolean;
+  /**
+   * C20 — 실패한 Step 이 「요소를 찾지 못함」으로 실패했고 저장된 테스트다 (029 FR-011).
+   *
+   * 서버도 다시 확인한다 (research R7). 화면의 판정은 누르기 전에 말해 주기 위한 것이다.
+   */
+  refindable?: boolean;
+  /** C21 — 다시 찾기 제안이 있다 (029). `SessionView.refind.proposal !== null` */
+  hasRefindProposal?: boolean;
+  /** C22 — 진행 중인 다시 찾기가 있다 (029). `SessionView.refind !== null` */
+  hasRefind?: boolean;
 
   /* ─── 전 국면 덮어쓰기 O1~O4 (§3-6) ─── */
   /** O1 — 실행 요청이 진행 중이다 */
@@ -445,6 +468,9 @@ const CONDITION_FACT: Record<ConditionKey, keyof CapabilityFacts> = {
   C17: "hasRerecord",
   C18: "canCommitStepEdit",
   C19: "hasStepEdit",
+  C20: "refindable",
+  C21: "hasRefindProposal",
+  C22: "hasRefind",
 };
 
 /** 조건이 거짓일 때의 해소 방법. 표의 셀이 지정하지 않으면 이것을 쓴다. */
@@ -760,6 +786,10 @@ const PHASE_TABLE: Record<Phase, PhaseRow> = {
     "ai.stepEdit": na("N2"),
     "ai.stepEditCommit": na("N2"),
     "ai.stepEditDiscard": na("N2"),
+    /* 029 — 다시 찾기 */
+    "ai.refind": na("N2"),
+    "ai.refindAccept": na("N2"),
+    "ai.refindReject": na("N2"),
     "run.all": na("N2"),
     "run.from": na("N2"),
     "run.fromHere": na("N2"),
@@ -837,6 +867,10 @@ const PHASE_TABLE: Record<Phase, PhaseRow> = {
     "ai.stepEdit": na("N1"),
     "ai.stepEditCommit": na("N2"),
     "ai.stepEditDiscard": na("N2"),
+    /* 029 — 다시 찾기 */
+    "ai.refind": na("N2"),
+    "ai.refindAccept": na("N2"),
+    "ai.refindReject": na("N2"),
     "run.all": na("N2"),
     "run.from": na("N2"),
     "run.fromHere": na("N2"),
@@ -902,6 +936,10 @@ const PHASE_TABLE: Record<Phase, PhaseRow> = {
     "ai.stepEdit": off("AI_RUNNING", "run.stop"),
     "ai.stepEditCommit": off("AI_RUNNING", "run.pause"),
     "ai.stepEditDiscard": off("AI_RUNNING", "run.pause"),
+    /* 029 — 다시 찾기 */
+    "ai.refind": off("AI_RUNNING", "run.stop"),
+    "ai.refindAccept": off("AI_RUNNING", "run.pause"),
+    "ai.refindReject": off("AI_RUNNING", "run.pause"),
     "run.all": na("N2"),
     "run.from": na("N2"),
     "run.fromHere": na("N2"),
@@ -966,6 +1004,10 @@ const PHASE_TABLE: Record<Phase, PhaseRow> = {
     "ai.stepEdit": off("AI_RUNNING", "run.stop"),
     "ai.stepEditCommit": off("NEEDS_PAUSE", "run.resume"),
     "ai.stepEditDiscard": off("NEEDS_PAUSE", "run.resume"),
+    /* 029 — 다시 찾기 */
+    "ai.refind": off("AI_RUNNING", "run.stop"),
+    "ai.refindAccept": off("NEEDS_PAUSE", "run.resume"),
+    "ai.refindReject": off("NEEDS_PAUSE", "run.resume"),
     "run.all": na("N2"),
     "run.from": na("N2"),
     "run.fromHere": na("N2"),
@@ -1032,6 +1074,10 @@ const PHASE_TABLE: Record<Phase, PhaseRow> = {
     "ai.stepEdit": off("RUNNING_NO_EDIT", "run.pause"),
     "ai.stepEditCommit": off("RUNNING_NO_EDIT", "run.pause"),
     "ai.stepEditDiscard": off("RUNNING_NO_EDIT", "run.pause"),
+    /* 029 — 다시 찾기 */
+    "ai.refind": off("RUNNING_NO_EDIT", "run.pause"),
+    "ai.refindAccept": off("RUNNING_NO_EDIT", "run.pause"),
+    "ai.refindReject": off("RUNNING_NO_EDIT", "run.pause"),
     /*
       T037 대조 — 끝난 실행에서는 **재실행이 실제로 열린다.** `SessionScreen` 의
       `rerun()` 이 세션을 폐기하고 새 세션을 연다. 표가 `○` 로 못박고 있던 것은
@@ -1109,6 +1155,10 @@ const PHASE_TABLE: Record<Phase, PhaseRow> = {
     "ai.stepEdit": off("ALREADY_IN_SESSION"),
     "ai.stepEditCommit": cond("C18"),
     "ai.stepEditDiscard": cond("C19"),
+    /* 029 — 다시 찾기 */
+    "ai.refind": off("ALREADY_IN_SESSION"),
+    "ai.refindAccept": cond("C21"),
+    "ai.refindReject": cond("C22"),
     "run.all": cond("C1"),
     "run.from": cond("C1"),
     "run.fromHere": cond("C2"),
@@ -1217,6 +1267,10 @@ const PHASE_TABLE: Record<Phase, PhaseRow> = {
     "ai.stepEdit": off("NEEDS_BROWSER", "run.all"),
     "ai.stepEditCommit": cond("C18"),
     "ai.stepEditDiscard": cond("C19"),
+    /* 029 — 다시 찾기 */
+    "ai.refind": off("NEEDS_BROWSER", "run.all"),
+    "ai.refindAccept": cond("C21"),
+    "ai.refindReject": cond("C22"),
     /** 저장된 테스트가 있으면 다시 걸 수 있다. 세션은 이미 끝났으므로 C1 은 참이다 */
     "run.all": cond("C1"),
     "run.from": cond("C1"),
@@ -1303,6 +1357,10 @@ const PHASE_TABLE: Record<Phase, PhaseRow> = {
     "ai.stepEdit": off("RUN_FINISHED_NO_EDIT", "save"),
     "ai.stepEditCommit": na("N2"),
     "ai.stepEditDiscard": na("N2"),
+    /* 029 — 다시 찾기 */
+    "ai.refind": cond("C20"),
+    "ai.refindAccept": na("N2"),
+    "ai.refindReject": na("N2"),
     /** 이 국면의 주 조작. 세션이 끝났으므로 새 실행이 열린다 */
     "run.all": ON,
     "run.from": ON,
@@ -1398,6 +1456,10 @@ const PHASE_TABLE: Record<Phase, PhaseRow> = {
     "ai.stepEdit": off("RESULT_NO_EDIT", "nav.editStep"),
     "ai.stepEditCommit": na("N2"),
     "ai.stepEditDiscard": na("N2"),
+    /* 029 — 다시 찾기 */
+    "ai.refind": cond("C20"),
+    "ai.refindAccept": na("N2"),
+    "ai.refindReject": na("N2"),
     "run.all": ON,
     "run.from": ON,
     "run.fromHere": na("N3"),
@@ -1478,6 +1540,10 @@ const PHASE_TABLE: Record<Phase, PhaseRow> = {
     "ai.stepEdit": cond("C7"),
     "ai.stepEditCommit": na("N3"),
     "ai.stepEditDiscard": na("N3"),
+    /* 029 — 다시 찾기 */
+    "ai.refind": na("N2"),
+    "ai.refindAccept": na("N3"),
+    "ai.refindReject": na("N3"),
     "run.all": ON,
     "run.from": ON,
     "run.fromHere": na("N3"),

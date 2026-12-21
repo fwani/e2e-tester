@@ -33,6 +33,12 @@ export interface AppActions {
    * 갈래를 판정해야 하고, 그 판정이 화면과 서버 두 곳에 생긴다.
    */
   openStepEdit(testId: string, stepId: string): void;
+  /**
+   * 029 — 실패한 Step 의 대상을 AI 가 다시 찾는 세션을 연다 (FR-010·FR-012).
+   *
+   * `origin` 은 이력에 남는 시작 위치다 — 실행 화면의 실패 안내면 `run`, 결과 화면이면 `result`.
+   */
+  openRefind(testId: string, stepId: string, origin: "run" | "result"): void;
   openSession(sessionId: string): void;
   /**
    * 만들기 국면이 세션을 만드는 중인가 (005 U-06 과 같은 결함).
@@ -204,6 +210,18 @@ export function AppActionsProvider({ children }: { children: ReactNode }) {
       void sessions
         .create({ mode: "step_edit", test_id: testId, step_edit_step_id: stepId })
         // 006 FR-204 — 끝나면 출발한 편집 화면으로 돌아온다. 수정도 편집의 일이다.
+        .then((session) => navigate(paths.session(session.session_id, { stepId })))
+        .catch((exc: unknown) => store.setError(describeError(exc)))
+        .finally(() => setPendingRun(null));
+    },
+
+    /** 029 — 다시 찾기 세션. 잠금은 `openStepEdit` 와 같은 것을 쓴다. */
+    openRefind(testId, stepId, origin) {
+      if (pendingRun !== null) return;
+      setPendingRun(testId);
+      store.setError(null);
+      void sessions
+        .create({ mode: "refind", test_id: testId, refind_step_id: stepId, refind_origin: origin })
         .then((session) => navigate(paths.session(session.session_id, { stepId })))
         .catch((exc: unknown) => store.setError(describeError(exc)))
         .finally(() => setPendingRun(null));
