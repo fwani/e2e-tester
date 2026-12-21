@@ -48,6 +48,7 @@ from itb.authoring.summary import (
     STEPS_BUDGET_WITH_PLAN,
     build_definition_summary,
     build_plan_summary,
+    marked_steps,
 )
 from itb.domain.draft import DRAFT_ID_PATTERN, Draft, compose_instruction
 from itb.domain.run_pacing import DEFAULT_PACING, RunPacing, auto_pause, delay_ms
@@ -1797,11 +1798,7 @@ def _build_agent(work: SessionWork, state: AppState) -> None:
         # 수 있는지 예측하지 못한다 (016 FR-005 가 세운 규칙).
         summary_source=lambda: build_definition_summary(
             work.steps,
-            range_ids=(
-                list(work.rerecord.range.step_ids)
-                if work.rerecord is not None
-                else ([work.step_edit.target_id] if work.step_edit is not None else [])
-            ),
+            **_summary_marks(work),
             # 025 research R6 — **계획이 붙을 때만 좁힌다.** 계획이 없는 세션은 016 이
             # 실측으로 정한 16KB 를 그대로 쓴다. 무조건 줄이면 025 와 아무 상관 없는
             # 경로에서 016 이 피하려던 축약이 되살아난다.
@@ -1812,6 +1809,17 @@ def _build_agent(work: SessionWork, state: AppState) -> None:
             ),
         ),
     )
+
+
+def _summary_marks(work: SessionWork) -> dict[str, object]:
+    """요약에 표시할 Step 과 그 문구 — 짝으로 넘긴다 (029 research R9)."""
+    ids, mark = marked_steps(
+        rerecord_ids=(
+            list(work.rerecord.range.step_ids) if work.rerecord is not None else None
+        ),
+        step_edit_id=work.step_edit.target_id if work.step_edit is not None else None,
+    )
+    return {"range_ids": ids, "mark": mark}
 
 
 async def _apply_ai_edit(work: SessionWork, result: object) -> None:

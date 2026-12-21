@@ -513,3 +513,13 @@ def test_a_realistic_test_fits_comfortably() -> None:
         f"(전체 {len(build_definition_summary(long_named, range_ids=[], budget=10**9).encode())}"
         f"바이트 / 예산 {DEFAULT_SUMMARY_BUDGET})"
     )
+
+
+def test_step_edit_session_marks_its_target_with_the_step_edit_words() -> None:
+    """잡는 결함: Step 수정 대상이 「교체 구간」으로 표시돼 모델이 016 지침을 적용한다.
+
+    029 research R9 — 026 은 대상만 넘기고 문구를 넘기지 않았다.
+    """
+    ids, mark = summary.marked_steps(rerecord_ids=None, step_edit_id="step-03")
+    assert ids == ["step-03"]
+    assert mark == summary.STEP_EDIT_MARK

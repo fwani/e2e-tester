@@ -103,6 +103,23 @@ STEP_EDIT_MARK = "◀ 고쳐 달라고 요구받은 Step"
 고치기를 주저하거나, 반대로 지워도 되는 것으로 읽는다.
 """
 
+
+def marked_steps(
+    *,
+    rerecord_ids: list[str] | None,
+    step_edit_id: str | None,
+) -> tuple[list[str], str]:
+    """세션이 지금 표시할 Step id 와 그 표시 문구를 고른다.
+
+    표시 대상과 문구는 **짝으로** 정해진다. 따로 넘기면 대상만 바뀌고 문구는 기본값
+    (「교체 구간」)으로 남는다 — 026 이 실제로 그랬다(029 research R9).
+    """
+    if rerecord_ids is not None:
+        return list(rerecord_ids), RANGE_MARK
+    if step_edit_id is not None:
+        return [step_edit_id], STEP_EDIT_MARK
+    return [], RANGE_MARK
+
 _VARIABLE_REFERENCE = re.compile(r"^\s*\{\{[^{}]+\}\}\s*$")
 """값 **전체**가 변수 참조 하나인 경우만 참조로 본다.
 
